@@ -23,12 +23,7 @@ import {
   ReviewTranslationError,
   splitEnglishSentences,
 } from "../src/services/review-translations.js";
-
-async function sourceHash(value) {
-  const bytes = new TextEncoder().encode(value);
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
+import { sha256 as sourceHash } from "../src/utils/hash.js";
 
 test("DeepL Free client creates and waits for the EN-JA glossary, then translates a batch", async () => {
   const calls = [];

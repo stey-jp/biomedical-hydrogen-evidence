@@ -1,22 +1,19 @@
-import { readdirSync, statSync } from "node:fs";
-import { spawnSync } from "node:child_process";
+import { execFile } from "node:child_process";
+import { readdirSync } from "node:fs";
+import { availableParallelism } from "node:os";
 import { join } from "node:path";
+import { promisify } from "node:util";
 
-const roots = ["src", "public/js", "scripts", "test"];
-const files = [];
+const roots = ["src", "public/js", "scripts", "test", "fixtures"];
+const files = roots.flatMap(root => readdirSync(root, { recursive: true })
+  .filter(name => /\.m?js$/u.test(name))
+  .map(name => join(root, name)));
 
-function collect(path) {
-  for (const name of readdirSync(path)) {
-    const child = join(path, name);
-    if (statSync(child).isDirectory()) collect(child);
-    else if (child.endsWith(".js") || child.endsWith(".mjs")) files.push(child);
-  }
+const run = promisify(execFile);
+const queue = files.values();
+async function checkFiles() {
+  for (const file of queue) await run(process.execPath, ["--check", file]);
 }
 
-roots.forEach(collect);
-for (const file of files) {
-  const result = spawnSync(process.execPath, ["--check", file], { stdio: "inherit" });
-  if (result.status !== 0) process.exit(result.status ?? 1);
-}
+await Promise.all(Array.from({ length: Math.min(availableParallelism(), 4) }, checkFiles));
 console.log(`Syntax check passed for ${files.length} JavaScript files.`);
-

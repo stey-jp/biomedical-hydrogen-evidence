@@ -1,3 +1,4 @@
+import { setTimeout as wait } from "node:timers/promises";
 import {
   fromCrossref,
   fromEuropePmc,
@@ -5,10 +6,6 @@ import {
 } from "./model.mjs";
 
 const TOOL_NAME = "biomedical_hydrogen_evidence";
-
-function wait(milliseconds) {
-  return new Promise((resolve) => setTimeout(resolve, milliseconds));
-}
 
 function safeRequestUrl(url) {
   const safe = new URL(url);
@@ -24,12 +21,13 @@ async function fetchJson(url, { fetchImpl, headers, retries = 3 }) {
     const timeout = setTimeout(() => controller.abort(), 30_000);
     try {
       const response = await fetchImpl(url, { headers, signal: controller.signal });
-      if (response.ok) return response.json();
+      if (response.ok) return await response.json();
       if (![429, 500, 502, 503, 504].includes(response.status) || attempt === retries) {
         throw new Error(`Source request failed with HTTP ${response.status}: ${safeRequestUrl(url)}`);
       }
-      const retryAfter = Number(response.headers.get("retry-after"));
-      await wait(Number.isFinite(retryAfter) ? retryAfter * 1000 : 500 * (2 ** attempt));
+      const retryAfter = response.headers.get("retry-after")?.trim();
+      const delay = /^\d+$/u.test(retryAfter) ? Number(retryAfter) * 1000 : Date.parse(retryAfter) - Date.now();
+      await wait(Number.isFinite(delay) && delay > 0 ? delay : 500 * (2 ** attempt));
     } catch (error) {
       if (attempt === retries || (error.name !== "AbortError" && !/fetch failed/u.test(error.message))) throw error;
       await wait(500 * (2 ** attempt));
@@ -38,13 +36,6 @@ async function fetchJson(url, { fetchImpl, headers, retries = 3 }) {
     }
   }
   throw new Error("Source request failed after retries");
-}
-
-function requestHeaders(contactEmail) {
-  return {
-    accept: "application/json",
-    "user-agent": `${TOOL_NAME}/0.2 (${contactEmail})`,
-  };
 }
 
 function ncbiParams(contactEmail, apiKey) {

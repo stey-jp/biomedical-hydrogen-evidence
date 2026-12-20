@@ -1,14 +1,10 @@
+import { element, latestRequest } from "./dom.js";
+
 const form = document.querySelector("#author-search-form");
 const queryInput = document.querySelector("#author-query");
 const resultsElement = document.querySelector("#authors");
+const startRequest = latestRequest();
 const statusElement = document.querySelector("#author-status");
-
-function element(tag, { className, text } = {}) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
 
 function renderAuthor(author) {
   const article = element("article", { className: "result-card" });
@@ -32,20 +28,22 @@ function renderAuthor(author) {
 }
 
 async function loadAuthors() {
+  const signal = startRequest();
   statusElement.textContent = "検索中…";
   const params = new URLSearchParams({ limit: "100" });
   if (queryInput.value.trim()) params.set("query", queryInput.value.trim());
   try {
-    const response = await fetch(`/api/v1/authors?${params}`);
+    const response = await fetch(`/api/v1/authors?${params}`, { signal });
     const payload = await response.json();
+    if (signal.aborted) return;
     if (!response.ok) throw new Error(payload.error?.message ?? "著者を取得できませんでした。");
-    resultsElement.replaceChildren();
-    payload.data.forEach((author) => resultsElement.append(renderAuthor(author)));
+    resultsElement.replaceChildren(...payload.data.map(renderAuthor));
     if (!payload.data.length) {
       resultsElement.append(element("p", { className: "empty-state", text: "該当する著者はいません。" }));
     }
     statusElement.textContent = `${payload.data.length}件を表示`;
   } catch (error) {
+    if (signal.aborted) return;
     resultsElement.replaceChildren(element("p", { className: "error-message", text: error.message }));
     statusElement.textContent = "エラー";
   }

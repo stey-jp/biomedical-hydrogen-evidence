@@ -38,7 +38,7 @@ final class ApiClient {
     }
 
     String studyDetail(String publicId) throws IOException, JSONException {
-        JSONObject study = getJson("/api/v1/studies/" + URLEncoder.encode(publicId, StandardCharsets.UTF_8.name()));
+        JSONObject study = getJson("/api/v1/studies/" + URLEncoder.encode(publicId, StandardCharsets.UTF_8.name())).getJSONObject("data");
         JSONObject bibliography = study.getJSONObject("bibliography");
         JSONObject classification = study.getJSONObject("classification");
         JSONObject verification = study.getJSONObject("verification");

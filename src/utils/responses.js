@@ -9,16 +9,16 @@ function weakEtag(body) {
 
 export function jsonResponse(request, value, init = {}) {
   const body = JSON.stringify(value);
-  const etag = weakEtag(body);
   const headers = new Headers(init.headers);
   headers.set("content-type", "application/json; charset=utf-8");
   headers.set("cache-control", init.cacheControl ?? "public, max-age=60, stale-while-revalidate=300");
-  headers.set("etag", etag);
   headers.set("x-content-type-options", "nosniff");
-  if (request?.headers.get("if-none-match") === etag && (init.status ?? 200) === 200) {
-    return new Response(null, { status: 304, headers });
+  if (["GET", "HEAD"].includes(request?.method) && (init.status ?? 200) === 200 && !headers.get("cache-control").includes("no-store")) {
+    const etag = weakEtag(body);
+    headers.set("etag", etag);
+    if (request.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers });
   }
-  return new Response(body, { ...init, headers });
+  return new Response(request?.method === "HEAD" ? null : body, { ...init, headers });
 }
 
 export function errorResponse(request, status, code, message, details) {

@@ -1,36 +1,12 @@
+import { element, label, latestRequest } from "./dom.js";
+
 const form = document.querySelector("#search-form");
 const resultsElement = document.querySelector("#results");
+const startRequest = latestRequest();
 const statusElement = document.querySelector("#result-status");
 const loadMoreButton = document.querySelector("#load-more");
 let nextCursor = null;
-
-const LABELS = {
-  human: "Human",
-  animal: "Animal",
-  in_vitro: "In-vitro",
-  review: "Review",
-  other: "Other",
-  inhalation: "水素吸入",
-  hydrogen_rich_water: "水素水",
-  randomized_controlled_trial: "RCT",
-  human_verified: "人が確認済み",
-  machine_checked: "モデル間一致を確認",
-  needs_human_review: "人による確認が必要",
-  machine_extracted: "機械抽出",
-  unverified: "未確認",
-  disputed: "見解相違あり",
-};
-
-function label(value) {
-  return LABELS[value] ?? String(value ?? "—").replaceAll("_", " ");
-}
-
-function element(tag, { className, text } = {}) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
+let lastParams;
 
 function renderCard(study) {
   const article = element("article", { className: "result-card" });
@@ -60,7 +36,7 @@ function renderCard(study) {
   return article;
 }
 
-function currentParams(cursor) {
+function currentParams() {
   const data = new FormData(form);
   const params = new URLSearchParams();
   for (const [key, value] of data) {
@@ -68,27 +44,36 @@ function currentParams(cursor) {
   }
   if (document.querySelector("#verified-only").checked) params.set("humanVerifiedOnly", "true");
   params.set("limit", "10");
-  if (cursor) params.set("cursor", cursor);
   return params;
 }
 
 async function search({ append = false } = {}) {
+  const params = currentParams();
+  append = append && nextCursor && params.toString() === lastParams;
+  if (append) params.set("cursor", nextCursor);
+  else {
+    nextCursor = null;
+    lastParams = params.toString();
+  }
+  const signal = startRequest();
   statusElement.textContent = "検索中…";
   loadMoreButton.hidden = true;
   try {
-    const response = await fetch(`/api/v1/search?${currentParams(append ? nextCursor : null)}`);
+    const response = await fetch(`/api/v1/search?${params}`, { signal });
     const payload = await response.json();
+    if (signal.aborted) return;
     if (!response.ok) throw new Error(payload.error?.message ?? "検索に失敗しました。");
     if (!append) resultsElement.replaceChildren();
-    payload.data.forEach((study) => resultsElement.append(renderCard(study)));
+    resultsElement.append(...payload.data.map(renderCard));
     nextCursor = payload.pagination.nextCursor;
     loadMoreButton.hidden = !nextCursor;
     const count = resultsElement.childElementCount;
     statusElement.textContent = count ? `${count}件を表示` : "該当する研究はありません";
   } catch (error) {
+    if (signal.aborted) return;
     if (!append) resultsElement.replaceChildren();
-    resultsElement.append(element("p", { className: "error-message", text: error.message }));
-    statusElement.textContent = "エラー";
+    loadMoreButton.hidden = !append;
+    statusElement.textContent = error.message;
   }
 }
 
@@ -134,20 +119,21 @@ function restoreFiltersFromUrl() {
 
 form.addEventListener("submit", (event) => {
   event.preventDefault();
-  nextCursor = null;
   search();
 });
 
 document.querySelectorAll(".example").forEach((button) => {
   button.addEventListener("click", () => {
     document.querySelector("#query").value = button.dataset.query;
-    nextCursor = null;
     search();
   });
 });
 
 loadMoreButton.addEventListener("click", () => search({ append: true }));
 
-await loadFilters();
+// Only URL values for dynamic selects require metadata before searching.
+const filters = loadFilters();
+const urlParams = new URLSearchParams(location.search);
+if ([...form.querySelectorAll("select")].some(select => urlParams.has(select.name))) await filters;
 restoreFiltersFromUrl();
 await search();

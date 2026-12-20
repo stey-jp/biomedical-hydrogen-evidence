@@ -10,7 +10,9 @@ const SUMMARY_COLUMNS = `
   c.species_type,
   c.study_design,
   p.participant_count,
-  GROUP_CONCAT(DISTINCT i.administration_route) AS administration_routes,
+  (SELECT GROUP_CONCAT(DISTINCT administration_route) FROM (
+    SELECT administration_route FROM interventions WHERE study_id = s.id ORDER BY id
+  )) AS administration_routes,
   (
     SELECT GROUP_CONCAT(author_row.display_name, char(31))
     FROM (
@@ -52,7 +54,6 @@ export function buildSearchStatement(input) {
   const joins = [
     "JOIN classifications c ON c.study_id = s.id",
     "LEFT JOIN populations p ON p.study_id = s.id",
-    "LEFT JOIN interventions i ON i.study_id = s.id",
   ];
   const conditions = ["c.biomedical_relevance = 1"];
   const bindings = [];
@@ -94,8 +95,8 @@ export function buildSearchStatement(input) {
     conditions.push("s.verification_status = 'human_verified'");
   }
   if (input.cursor) {
-    conditions.push("(s.publication_year < ? OR (s.publication_year = ? AND s.id < ?))");
-    bindings.push(input.cursor.publicationYear, input.cursor.publicationYear, input.cursor.internalId);
+    conditions.push("(s.publication_year, s.id) < (?, ?)");
+    bindings.push(input.cursor.publicationYear, input.cursor.internalId);
   }
 
   bindings.push(input.limit + 1);
@@ -104,7 +105,6 @@ export function buildSearchStatement(input) {
       FROM studies s
       ${joins.join("\n")}
       WHERE ${conditions.join(" AND ")}
-      GROUP BY s.id
       ORDER BY s.publication_year DESC, s.id DESC
       LIMIT ?`,
     bindings,

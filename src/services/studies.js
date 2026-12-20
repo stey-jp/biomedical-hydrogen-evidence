@@ -350,5 +350,3 @@ export function createStudyServiceFromRepository(repository) {
     },
   };
 }
-
-export const searchConstants = Object.freeze({ SPECIES_TYPES, ADMINISTRATION_ROUTES });

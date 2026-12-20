@@ -44,33 +44,7 @@ const bookmarkTitleTranslationJoin = `LEFT JOIN candidate_translations bt
   AND bt.field_name = 'title'
   AND bt.target_language = 'ja'`;
 
-const bookmarkedCandidateColumns = `
-  c.id AS internal_id,
-  c.candidate_key,
-  c.title,
-  c.title_normalized,
-  c.doi,
-  c.pmid,
-  c.pmcid,
-  c.publication_year,
-  c.publication_date,
-  c.journal,
-  c.publisher,
-  c.authors_json,
-  c.language,
-  c.source_url,
-  c.screening_hint,
-  c.screening_reasons_json,
-  c.review_status,
-  c.review_reason,
-  c.reviewed_by,
-  c.reviewed_at,
-  jm.metric_type AS journal_metric_type,
-  jm.metric_value AS journal_metric_value,
-  jm.metric_year AS journal_metric_year,
-  jm.source AS journal_metric_source,
-  jm.source_url AS journal_metric_source_url,
-  jm.refreshed_at AS journal_metric_refreshed_at,
+const bookmarkedCandidateColumns = `${queueColumns},
   bt.translated_text AS translated_title,
   b.created_at AS bookmarked_at`;
 
@@ -220,8 +194,7 @@ export function createReviewRepository(db) {
           c.id AS internal_id, c.candidate_key, c.title,
           t.source_sha256 AS translation_source_sha256,
           t.translated_text,
-          t.provider AS translation_provider,
-          t.provider_model AS translation_provider_model
+          t.provider AS translation_provider
         FROM study_candidates c
         LEFT JOIN candidate_translations t
           ON t.candidate_id = c.id

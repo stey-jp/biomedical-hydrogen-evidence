@@ -13,13 +13,3 @@ export function determineVerificationStatus({
   if (extractionCount > 0) return "machine_extracted";
   return "unverified";
 }
-
-export const verificationStatuses = Object.freeze([
-  "unverified",
-  "machine_extracted",
-  "machine_checked",
-  "needs_human_review",
-  "human_verified",
-  "disputed",
-]);
-

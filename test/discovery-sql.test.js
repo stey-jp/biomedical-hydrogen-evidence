@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { generateDiscoverySql, sqlValue } from "../scripts/discovery/sql.mjs";
+import { sqlValue } from "../scripts/sql-values.mjs";
+import { generateDiscoverySql } from "../scripts/discovery/sql.mjs";
 
 test("SQL values escape quotes and reject non-finite numbers", () => {
   assert.equal(sqlValue("O'Brien"), "'O''Brien'");

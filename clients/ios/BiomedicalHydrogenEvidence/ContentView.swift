@@ -6,8 +6,11 @@ final class SearchViewModel: ObservableObject {
     @Published private(set) var studies: [StudySummary] = []
     @Published private(set) var isLoading = false
     @Published var errorMessage: String?
+    private(set) var hasSearched = false
 
     func search() async {
+        guard !isLoading else { return }
+        hasSearched = true
         isLoading = true
         errorMessage = nil
         defer { isLoading = false }
@@ -47,7 +50,7 @@ struct ContentView: View {
                 } else if let message = model.errorMessage {
                     Text(message).foregroundStyle(.red)
                 } else if model.studies.isEmpty {
-                    Text("検索語を入力してください。")
+                    Text(model.hasSearched ? "該当する研究はありません。" : "検索語を入力してください。")
                         .foregroundStyle(.secondary)
                 } else {
                     Section("研究") {

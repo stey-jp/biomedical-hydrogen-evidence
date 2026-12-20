@@ -1,11 +1,9 @@
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { hasSQLite, testDatabase } from "../fixtures/database.mjs";
 import test from "node:test";
 import { handleRequest } from "../src/index.js";
 import { createReviewSession } from "../src/review/auth.js";
 
-// Synthetic, test only. Exercise the real migrations and triggers in memory on CI (Node 22).
-const sqlite = await import("node:sqlite").catch(() => null);
 const origin = "https://example.test";
 const admin = "/api/review/v1/navi/";
 const navi = "/api/v1/navi/";
@@ -15,11 +13,7 @@ const input = {
 };
 
 async function setup(t) {
-  const db = new sqlite.DatabaseSync(":memory:");
-  t.after(() => db.close());
-  for (const file of readdirSync("migrations").filter(f => f.endsWith(".sql")).sort()) {
-    db.exec(readFileSync("migrations/" + file, "utf8"));
-  }
+  const { db, binding } = testDatabase(t);
   db.exec(`INSERT INTO discovery_runs (id,public_id,protocol_version,status,sources_json,max_results_per_query,started_at)
       VALUES(1,'synthetic','test only','imported','[]',1,'2026');
     INSERT INTO study_candidates
@@ -30,18 +24,7 @@ async function setup(t) {
            ('pending','Pending','pending',2026,NULL,'[]','pending',1,1,'','')`);
   const env = {
     NAVI_ENABLED: "true", REVIEW_ADMIN_TOKEN: crypto.randomUUID() + crypto.randomUUID(),
-    DB: {
-      prepare(sql) {
-        const statement = db.prepare(sql);
-        let args = [];
-        return {
-          bind(...values) { args = values; return this; },
-          first() { return statement.get(...args); },
-          all() { return { results: statement.all(...args) }; },
-        };
-      },
-      batch(statements) { return statements.map(s => s.all()); },
-    },
+    DB: binding,
   };
   const cookie = "bhe_review_session=" + await createReviewSession(env.REVIEW_ADMIN_TOKEN);
   const request = (path, body, headers = {}) => handleRequest(new Request(origin + path, {
@@ -52,6 +35,7 @@ async function setup(t) {
     const response = await request(path, body);
     assert.equal(response.status, 200);
     assert.match(response.headers.get("cache-control"), /no-store/u);
+    assert.equal(response.headers.has("etag"), false);
     return response.json();
   }
   async function preview(values = input) {
@@ -61,7 +45,7 @@ async function setup(t) {
   return { db, request, json, preview };
 }
 
-test("private queue requires auth, same-origin, include, redistribution and exact confirmation", { skip: !sqlite }, async t => {
+test("private queue requires auth, same-origin, include, redistribution and exact confirmation", { skip: !hasSQLite }, async t => {
   const { request, json, preview } = await setup(t);
   assert.equal((await request(admin + "candidates", null, { cookie: "" })).status, 401);
   assert.equal((await request(admin + "decision", input, { origin: "https://other.test" })).status, 403);
@@ -79,7 +63,7 @@ test("private queue requires auth, same-origin, include, redistribution and exac
   assert.equal((await json(navi + "meta/filters")).authors.length, 0);
 });
 
-test("one approval gates search, direct access, facets and stable pagination until withdrawn", { skip: !sqlite }, async t => {
+test("one approval gates search, direct access, facets and stable pagination until withdrawn", { skip: !hasSQLite }, async t => {
   const { request, json, preview, db } = await setup(t);
   const proof = await preview();
   const { publicId } = await json(admin + "decision", proof);
@@ -118,7 +102,7 @@ test("one approval gates search, direct access, facets and stable pagination unt
   assert.equal(db.prepare("SELECT count(*) n FROM studies").get().n, 0);
 });
 
-test("edits invalidate previews, active cards, and search terms even after re-inclusion", { skip: !sqlite }, async t => {
+test("edits invalidate previews, active cards, and search terms even after re-inclusion", { skip: !hasSQLite }, async t => {
   const { request, json, preview, db } = await setup(t);
   const proof = await preview();
   db.exec("UPDATE study_candidates SET title='Updated' WHERE candidate_key='private-key'");

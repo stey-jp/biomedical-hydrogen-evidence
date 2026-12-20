@@ -1,9 +1,5 @@
 import Foundation
 
-struct SearchResponse: Decodable {
-    let data: [StudySummary]
-}
-
 struct StudySummary: Decodable, Identifiable {
     let publicId: String
     let title: String

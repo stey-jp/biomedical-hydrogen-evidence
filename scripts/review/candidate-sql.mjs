@@ -1,9 +1,5 @@
+import { jsonValue, sqlValue } from "../sql-values.mjs";
 import { createHash } from "node:crypto";
-import { sqlValue } from "../discovery/sql.mjs";
-
-function jsonValue(value) {
-  return sqlValue(JSON.stringify(value));
-}
 
 function candidateId(candidateKey) {
   return `(SELECT id FROM study_candidates WHERE candidate_key = ${sqlValue(candidateKey)})`;

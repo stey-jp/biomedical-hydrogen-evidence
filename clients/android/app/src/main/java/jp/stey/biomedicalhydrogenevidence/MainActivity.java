@@ -22,6 +22,7 @@ public final class MainActivity extends Activity {
     private LinearLayout results;
     private ProgressBar progress;
     private EditText query;
+    private Button search;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -63,7 +64,7 @@ public final class MainActivity extends Activity {
         });
         root.addView(query, new LinearLayout.LayoutParams(-1, -2));
 
-        Button search = new Button(this);
+        search = new Button(this);
         search.setText(R.string.search);
         search.setOnClickListener(view -> performSearch());
         root.addView(search, new LinearLayout.LayoutParams(-1, -2));
@@ -81,15 +82,16 @@ public final class MainActivity extends Activity {
     }
 
     private void performSearch() {
+        if (!search.isEnabled()) return;
         setLoading(true);
         results.removeAllViews();
         String text = query.getText().toString().trim();
         executor.execute(() -> {
             try {
                 List<StudySummary> studies = apiClient.search(text);
-                runOnUiThread(() -> showStudies(studies));
+                updateScreen(() -> showStudies(studies));
             } catch (Exception error) {
-                runOnUiThread(() -> showError(error));
+                updateScreen(() -> showError(error));
             }
         });
     }
@@ -116,11 +118,12 @@ public final class MainActivity extends Activity {
     }
 
     private void loadDetail(StudySummary study) {
+        if (!search.isEnabled()) return;
         setLoading(true);
         executor.execute(() -> {
             try {
                 String detail = apiClient.studyDetail(study.publicId);
-                runOnUiThread(() -> {
+                updateScreen(() -> {
                     setLoading(false);
                     new AlertDialog.Builder(this)
                         .setTitle(study.publicId)
@@ -129,8 +132,14 @@ public final class MainActivity extends Activity {
                         .show();
                 });
             } catch (Exception error) {
-                runOnUiThread(() -> showError(error));
+                updateScreen(() -> showError(error));
             }
+        });
+    }
+
+    private void updateScreen(Runnable action) {
+        runOnUiThread(() -> {
+            if (!isFinishing() && !isDestroyed()) action.run();
         });
     }
 
@@ -143,6 +152,7 @@ public final class MainActivity extends Activity {
     private void setLoading(boolean loading) {
         progress.setVisibility(loading ? View.VISIBLE : View.GONE);
         query.setEnabled(!loading);
+        search.setEnabled(!loading);
     }
 
     private TextView text(String value, int size, boolean bold) {

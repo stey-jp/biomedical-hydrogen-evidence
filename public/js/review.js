@@ -1,3 +1,4 @@
+import { safeHttpUrl as safeUrl } from "./dom.js";
 import { createTitleTranslations } from "./review-titles.js";
 import { initNavi } from "./navi.js";
 
@@ -134,15 +135,6 @@ function showApp() {
   elements["login-panel"].hidden = true;
   elements["review-app"].hidden = false;
   elements["options-button"].hidden = false;
-}
-
-function safeUrl(value) {
-  try {
-    const url = new URL(value);
-    return ["http:", "https:"].includes(url.protocol) ? url.href : null;
-  } catch {
-    return null;
-  }
 }
 
 function text(tag, value, className) {

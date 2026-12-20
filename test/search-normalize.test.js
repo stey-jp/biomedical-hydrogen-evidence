@@ -18,3 +18,7 @@ test("H₂ and Japanese RCT aliases normalize consistently", () => {
   assert.equal(normalizeStructuredTerm("ランダム化比較試験"), "randomized_controlled_trial");
 });
 
+test("Latin aliases only match whole words, including next to Japanese terms", () => {
+  assert.deepEqual(normalizeSearchQuery("infarction H₂O RCT認知症 H2 H₂").terms,
+    ["infarction", "h2o", "randomized_controlled_trial", "dementia", "molecular_hydrogen"]);
+});

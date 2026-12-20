@@ -1,3 +1,5 @@
+import { element, safeHttpUrl, facts as formatFacts, section } from "./dom.js";
+
 const container = document.querySelector("#author-profile");
 const statusElement = document.querySelector("#author-status");
 
@@ -16,44 +18,13 @@ function label(value) {
   return LABELS[value] ?? String(value).replaceAll("_", " ");
 }
 
-function element(tag, { className, text } = {}) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
-function safeHttpUrl(value) {
-  try {
-    const url = new URL(value);
-    return ["http:", "https:"].includes(url.protocol) ? url.href : null;
-  } catch {
-    return null;
-  }
-}
+const facts = items => formatFacts(items, label);
 
 function link(text, href) {
   const anchor = element("a", { text });
   anchor.href = href;
   if (/^https?:/u.test(href)) anchor.rel = "noopener noreferrer";
   return anchor;
-}
-
-function facts(items) {
-  const list = element("dl", { className: "facts" });
-  items.forEach(([term, value]) => {
-    const detail = element("dd");
-    if (value instanceof Node) detail.append(value);
-    else detail.textContent = label(value);
-    list.append(element("dt", { text: term }), detail);
-  });
-  return list;
-}
-
-function section(title) {
-  const node = element("section", { className: "study-section" });
-  node.append(element("h2", { text: title }));
-  return node;
 }
 
 function sourceLink(url) {

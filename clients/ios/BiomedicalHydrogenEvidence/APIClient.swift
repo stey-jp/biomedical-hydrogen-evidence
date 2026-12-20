@@ -14,9 +14,13 @@ enum APIClientError: LocalizedError {
     }
 }
 
+private struct APIResponse<Payload: Decodable>: Decodable {
+    let data: Payload
+}
+
 struct APIClient {
     static let shared = APIClient()
-    private let baseURL = URL(string: "https://biomedical-hydrogen-evidence.flat-voice-876d.workers.dev")!
+    private let baseURL = URL(string: "https://biomedical-hydrogen-evidence.stey-jp.workers.dev")!
     private let decoder = JSONDecoder()
 
     func search(query: String) async throws -> [StudySummary] {
@@ -29,8 +33,7 @@ struct APIClient {
             URLQueryItem(name: "limit", value: "10"),
         ]
         guard let url = components?.url else { throw APIClientError.invalidURL }
-        let response: SearchResponse = try await request(url)
-        return response.data
+        return try await request(url)
     }
 
     func study(publicId: String) async throws -> StudyDetail {
@@ -46,6 +49,6 @@ struct APIClient {
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw APIClientError.invalidResponse(0) }
         guard (200..<300).contains(http.statusCode) else { throw APIClientError.invalidResponse(http.statusCode) }
-        return try decoder.decode(Value.self, from: data)
+        return try decoder.decode(APIResponse<Value>.self, from: data).data
     }
 }

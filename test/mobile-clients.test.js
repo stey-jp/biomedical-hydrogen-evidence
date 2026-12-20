@@ -16,7 +16,7 @@ test("Android client is a read-only HTTPS first-party client", () => {
   assert.match(manifest, /android:usesCleartextTraffic="false"/);
   assert.match(api, /setRequestMethod\("GET"\)/);
   assert.doesNotMatch(api, /setRequestMethod\("(?:POST|PUT|PATCH|DELETE)"\)/);
-  assert.match(build, /https:\/\/biomedical-hydrogen-evidence\.flat-voice-876d\.workers\.dev/);
+  assert.match(build, /https:\/\/biomedical-hydrogen-evidence\.stey-jp\.workers\.dev/);
   assert.match(build, /compileSdk\s*=\s*36/);
   assert.match(build, /targetSdk\s*=\s*36/);
   assert.match(wrapper, /gradle-9\.4\.1-bin\.zip/);
@@ -39,7 +39,7 @@ test("iOS client sources are in the project and only issue GET requests", () => 
   for (const source of sources) assert.match(project, new RegExp(source.replace(".", "\\.")));
   assert.match(api, /request\.httpMethod = "GET"/);
   assert.doesNotMatch(api, /httpMethod = "(?:POST|PUT|PATCH|DELETE)"/);
-  assert.match(api, /https:\/\/biomedical-hydrogen-evidence\.flat-voice-876d\.workers\.dev/);
+  assert.match(api, /https:\/\/biomedical-hydrogen-evidence\.stey-jp\.workers\.dev/);
   assert.match(models, /let verificationStatus: String/);
   assert.match(models, /let fixtureNotice: String\?/);
   assert.doesNotMatch(`${api}\n${models}`, /api[_-]?key|openai|anthropic|gemini/i);

@@ -1,49 +1,7 @@
+import { element, safeHttpUrl, facts, section, label } from "./dom.js";
+
 const container = document.querySelector("#study");
 const statusElement = document.querySelector("#study-status");
-
-const LABELS = {
-  human: "Human",
-  animal: "Animal",
-  in_vitro: "In-vitro",
-  human_verified: "人が確認済み",
-  machine_checked: "モデル間一致を確認",
-  needs_human_review: "人による確認が必要",
-  inhalation: "水素吸入",
-  hydrogen_rich_water: "水素水",
-};
-
-function label(value) {
-  if (value === null || value === undefined || value === "") return "未収録";
-  if (typeof value === "boolean") return value ? "はい" : "いいえ";
-  return LABELS[value] ?? String(value).replaceAll("_", " ");
-}
-
-function element(tag, { className, text } = {}) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
-function safeHttpUrl(value) {
-  try {
-    const url = new URL(value);
-    return ["http:", "https:"].includes(url.protocol) ? url.href : null;
-  } catch {
-    return null;
-  }
-}
-
-function facts(items) {
-  const list = element("dl", { className: "facts" });
-  items.forEach(([term, description]) => {
-    const detail = element("dd");
-    if (description instanceof Node) detail.append(description);
-    else detail.textContent = label(description);
-    list.append(element("dt", { text: term }), detail);
-  });
-  return list;
-}
 
 function authorLinks(authors) {
   if (!authors.length) return document.createTextNode("未収録");
@@ -59,12 +17,6 @@ function authorLinks(authors) {
     content.append(link);
   });
   return content;
-}
-
-function section(title) {
-  const node = element("section", { className: "study-section" });
-  node.append(element("h2", { text: title }));
-  return node;
 }
 
 function card(title, content) {

@@ -21,7 +21,6 @@ const textEncoder = new TextEncoder();
 
 function securedJson(request, value, init = {}) {
   const headers = new Headers(init.headers);
-  headers.set("x-content-type-options", "nosniff");
   headers.set("referrer-policy", "no-referrer");
   return jsonResponse(request, value, { ...init, headers, cacheControl: "no-store" });
 }
@@ -39,29 +38,20 @@ function csvCell(value) {
   return `"${text.replaceAll('"', '""')}"`;
 }
 
-function reviewCsv(rows) {
-  const columns = [
-    "candidate_key", "decision", "reason", "reviewer", "reviewed_at",
-    "screening_hint", "title", "doi", "pmid", "pmcid",
-  ];
-  return [
+const reviewColumns = [
+  "candidate_key", "decision", "reason", "reviewer", "reviewed_at",
+  "screening_hint", "title", "doi", "pmid", "pmcid",
+];
+const bookmarkColumns = [
+  "bookmarked_at", "reviewer", "candidate_key", "review_status", "screening_hint",
+  "title", "translated_title", "publication_year", "journal", "doi", "pmid", "pmcid", "source_url",
+];
+
+function csvResponse(rows, columns, filename) {
+  const body = [
     columns.map(csvCell).join(","),
     ...rows.map((row) => columns.map((column) => csvCell(row[column])).join(",")),
   ].join("\r\n") + "\r\n";
-}
-
-function bookmarkCsv(rows) {
-  const columns = [
-    "bookmarked_at", "reviewer", "candidate_key", "review_status", "screening_hint",
-    "title", "translated_title", "publication_year", "journal", "doi", "pmid", "pmcid", "source_url",
-  ];
-  return [
-    columns.map(csvCell).join(","),
-    ...rows.map((row) => columns.map((column) => csvCell(row[column])).join(",")),
-  ].join("\r\n") + "\r\n";
-}
-
-function csvResponse(body, filename) {
   return new Response(body, {
     headers: {
       "content-type": "text/csv; charset=utf-8",
@@ -479,7 +469,7 @@ export async function handleReview(request, env, options = {}) {
   }
   if (url.pathname === "/api/review/v1/export" && request.method === "GET") {
     const hint = screeningHint(url.searchParams.get("screeningHint"));
-    return csvResponse(reviewCsv(await repository.getCompletedReviews(hint)), `candidate-review.${hint}.csv`);
+    return csvResponse(await repository.getCompletedReviews(hint), reviewColumns, `candidate-review.${hint}.csv`);
   }
   if (url.pathname === "/api/review/v1/bookmarks" && request.method === "GET") {
     let reviewer;
@@ -497,7 +487,7 @@ export async function handleReview(request, env, options = {}) {
     } catch (error) {
       return securedError(request, 400, "invalid_request", error.message);
     }
-    return csvResponse(bookmarkCsv(await repository.getBookmarksForExport(reviewer)), "candidate-bookmarks.csv");
+    return csvResponse(await repository.getBookmarksForExport(reviewer), bookmarkColumns, "candidate-bookmarks.csv");
   }
   if (url.pathname === "/api/review/v1/bookmarks" && request.method === "POST") {
     return saveBookmark(request, repository, {

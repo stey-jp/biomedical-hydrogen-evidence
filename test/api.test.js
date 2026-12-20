@@ -20,6 +20,11 @@ test("API search is read-only and does not emit wildcard CORS", async () => {
   assert.equal(response.headers.get("access-control-allow-origin"), null);
   assert.equal(response.headers.get("x-api-purpose"), "first-party-read-only");
   assert.equal(body.data[0].publicId, "fixture");
+  const headers = { "if-none-match": response.headers.get("etag") };
+  assert.equal((await handleApi(new Request(request.url, { headers }), service)).status, 304);
+  const head = await handleApi(new Request(request.url, { method: "HEAD" }), service);
+  assert.equal(head.body, null);
+  assert.equal(head.headers.get("etag"), headers["if-none-match"]);
 });
 
 test("API rejects write methods", async () => {
@@ -29,9 +34,11 @@ test("API rejects write methods", async () => {
   assert.equal((await response.json()).error.code, "method_not_allowed");
 });
 
+const assets = { async fetch() { return new Response("<!doctype html>", { headers: { "content-type": "text/html" } }); } };
+
 test("review page CSP permits the Google Material Symbols stylesheet and font only", async () => {
   const response = await handleRequest(new Request("https://example.test/review"), {
-    ASSETS: { async fetch() { return new Response("<!doctype html>", { headers: { "content-type": "text/html" } }); } },
+    ASSETS: assets,
   });
   const policy = response.headers.get("content-security-policy");
   assert.match(policy, /style-src 'self' https:\/\/fonts\.googleapis\.com/u);
@@ -43,7 +50,7 @@ test("review page CSP permits the Google Material Symbols stylesheet and font on
 
 test("review HTML aliases share the protected no-store response", async () => {
   const response = await handleRequest(new Request("https://example.test/review.html"), {
-    ASSETS: { async fetch() { return new Response("<!doctype html>"); } },
+    ASSETS: assets,
   });
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("cache-control"), "no-store");
@@ -52,7 +59,7 @@ test("review HTML aliases share the protected no-store response", async () => {
 
 test("public HTML receives restrictive security headers", async () => {
   const response = await handleRequest(new Request("https://example.test/"), {
-    ASSETS: { async fetch() { return new Response("<!doctype html>", { headers: { "content-type": "text/html" } }); } },
+    ASSETS: assets,
   });
   assert.equal(response.status, 200);
   assert.match(response.headers.get("content-security-policy"), /default-src 'self'/u);
@@ -67,7 +74,7 @@ test("production HTTP requests redirect to HTTPS while localhost remains usable"
   assert.equal(production.headers.get("location"), "https://example.test/review?queue=pending");
 
   const local = await handleRequest(new Request("http://localhost:8787/"), {
-    ASSETS: { async fetch() { return new Response("<!doctype html>"); } },
+    ASSETS: assets,
   });
   assert.equal(local.status, 200);
 });

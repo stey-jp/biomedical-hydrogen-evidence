@@ -32,13 +32,13 @@ async function filesBelow(directory) {
 
 const bundleFiles = (await filesBelow(bundleDirectory)).filter((file) => /\.(?:js|mjs)$/u.test(file));
 if (!bundleFiles.length) throw new Error("Worker dry-run produced no JavaScript bundle");
-for (const file of bundleFiles) {
-  const content = await readFile(file, "utf8");
+const contents = await Promise.all(bundleFiles.map(file => readFile(file, "utf8")));
+for (const [index, content] of contents.entries()) {
   for (const pattern of forbidden) {
-    if (pattern.test(content)) throw new Error(`Worker bundle crossed managed-AI boundary: ${pattern} in ${file}`);
+    if (pattern.test(content)) throw new Error(`Worker bundle crossed managed-AI boundary: ${pattern} in ${bundleFiles[index]}`);
   }
 }
-const bundle = (await Promise.all(bundleFiles.map((file) => readFile(file, "utf8")))).join("\n");
+const bundle = contents.join("\n");
 for (const pattern of requiredReviewAiBoundaries) {
   if (!pattern.test(bundle)) throw new Error(`Worker bundle is missing the authenticated review AI boundary: ${pattern}`);
 }

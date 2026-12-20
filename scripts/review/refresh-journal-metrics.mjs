@@ -1,17 +1,9 @@
+import { sqlValue } from "../sql-values.mjs";
 import { spawnSync } from "node:child_process";
 import { createOpenAlexClient } from "../../src/journal-metrics/openalex.js";
 import { refreshJournalMetrics } from "../../src/services/journal-metrics.js";
 
 const databaseName = "biomedical-hydrogen-evidence";
-
-function sqlValue(value) {
-  if (value === null || value === undefined) return "NULL";
-  if (typeof value === "number") {
-    if (!Number.isFinite(value)) throw new Error("A journal metric contains a non-finite number.");
-    return String(value);
-  }
-  return `'${String(value).replaceAll("'", "''")}'`;
-}
 
 function executeRemote(sql) {
   const result = spawnSync(process.execPath, [

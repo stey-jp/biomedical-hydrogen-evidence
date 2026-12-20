@@ -6,8 +6,8 @@ Open, structured and verifiable evidence for biomedical research on molecular hy
 
 Biomedical Hydrogen Evidenceは、分子状水素に関する生物医学研究を、構造化・検証可能・追跡可能な形で公開するためのオープンなエビデンス基盤です。Cloudflare上の公開基盤、再現可能な研究候補収集、3-provider独立Extraction、Evidence照合、human review workflow、公式iOS / Android read-only clientsを実装しています。
 
-- Official Web: https://biomedical-hydrogen-evidence.flat-voice-876d.workers.dev
-- Remote MCP: https://biomedical-hydrogen-evidence.flat-voice-876d.workers.dev/mcp
+- Official Web: https://biomedical-hydrogen-evidence.stey-jp.workers.dev
+- Remote MCP: https://biomedical-hydrogen-evidence.stey-jp.workers.dev/mcp
 
 ## Purpose
 

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { hasSQLite, testDatabase } from "../fixtures/database.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -24,30 +26,19 @@ test("search SQL uses bound parameters, FTS, filters, and a bounded limit", () =
   assert.deepEqual(statement.bindings, ['"inhalation"', "human", "inhalation", "BHE-AUTHOR-000001", 2020, 2026, 11]);
 });
 
-test("repository binds search values and returns cursor pagination", async () => {
-  let captured;
-  const db = {
-    prepare(sql) {
-      return {
-        bind(...bindings) {
-          captured = { sql, bindings };
-          return {
-            async all() {
-              return {
-                results: [
-                  { internal_id: 2, publication_year: 2024 },
-                  { internal_id: 1, publication_year: 2023 },
-                ],
-              };
-            },
-          };
-        },
-      };
-    },
-  };
-  const repository = createStudiesRepository(db);
-  const result = await repository.search({ ftsQuery: "", limit: 1 });
-  assert.equal(result.rows.length, 1);
-  assert.deepEqual(decodeCursor(result.nextCursor), { publicationYear: 2024, internalId: 2 });
-  assert.equal(captured.bindings.at(-1), 2);
+test("real search preserves all routes and pages tied years once per study", { skip: !hasSQLite }, async t => {
+  const { db, binding } = testDatabase(t);
+  db.exec(readFileSync("fixtures/synthetic.sql", "utf8"));
+  db.exec(`INSERT INTO interventions (study_id, administration_route)
+    VALUES (1,'bath'), (1,'inhalation');
+    UPDATE studies SET publication_year=2024 WHERE id=2;`);
+  const repository = createStudiesRepository(binding);
+  const first = await repository.search({ limit: 1 });
+  assert.deepEqual(decodeCursor(first.nextCursor), { publicationYear: 2024, internalId: 2 });
+  const next = await repository.search({ cursor: decodeCursor(first.nextCursor), limit: 2 });
+  assert.deepEqual(next.rows.map(row => row.internal_id), [1, 3]);
+  assert.equal(next.nextCursor, null);
+  const filtered = await repository.search({ ftsQuery: '"dementia"', administrationRoute: "bath", limit: 10 });
+  assert.equal(filtered.rows.length, 1);
+  assert.equal(filtered.rows[0].administration_routes, "inhalation,bath");
 });

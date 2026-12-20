@@ -1,15 +1,7 @@
-import { sqlValue } from "../discovery/sql.mjs";
-
-function jsonValue(value) {
-  return sqlValue(JSON.stringify(value));
-}
+import { jsonValue, sqlValue, studyId } from "../sql-values.mjs";
 
 function runId(publicId) {
   return `(SELECT id FROM extraction_runs WHERE public_id = ${sqlValue(publicId)})`;
-}
-
-function studyId(publicId) {
-  return `(SELECT id FROM studies WHERE public_id = ${sqlValue(publicId)})`;
 }
 
 function provenanceId(runPublicId, publicId, provider, fieldName) {

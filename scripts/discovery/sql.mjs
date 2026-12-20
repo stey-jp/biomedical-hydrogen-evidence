@@ -1,15 +1,4 @@
-function sqlValue(value) {
-  if (value === null || value === undefined) return "NULL";
-  if (typeof value === "number") {
-    if (!Number.isFinite(value)) throw new TypeError("Non-finite numbers cannot be written to SQL");
-    return String(value);
-  }
-  return `'${String(value).replaceAll("'", "''")}'`;
-}
-
-function jsonValue(value) {
-  return sqlValue(JSON.stringify(value));
-}
+import { jsonValue, sqlValue } from "../sql-values.mjs";
 
 function candidateLookup(candidate) {
   const predicates = [`candidate_key = ${sqlValue(candidate.candidateKey)}`];
@@ -42,5 +31,3 @@ export function generateDiscoverySql({ run, candidates, queries }) {
   lines.push("");
   return lines.join("\n");
 }
-
-export { sqlValue };

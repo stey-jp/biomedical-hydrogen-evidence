@@ -25,33 +25,30 @@ const STOP_WORDS = new Set([
   "と", "の", "に", "を", "で", "関する", "研究",
 ]);
 
-function escapeRegExp(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
+// Match the longest alias once, without expanding "rct" in "infarction" or "h2" in "H2O".
+const aliases = [...ALIASES.keys()].sort((a, b) => b.length - a.length).map(alias => {
+  const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return /^[a-z]/u.test(alias) ? "(?<![a-z0-9_])" + escaped + "(?![a-z0-9_])" : escaped;
+});
+const aliasPattern = new RegExp(aliases.join("|"), "gu");
 
 function normalizeUnicode(value) {
   return String(value ?? "")
     .normalize("NFKC")
-    .replaceAll("₂", "2")
     .toLocaleLowerCase("en-US")
     .trim();
 }
 
 export function normalizeSearchQuery(value) {
   const original = String(value ?? "").trim();
-  let expanded = normalizeUnicode(original);
+  const expanded = normalizeUnicode(original).replace(aliasPattern, alias => " " + ALIASES.get(alias) + " ");
 
-  for (const [alias, canonical] of [...ALIASES.entries()].sort((a, b) => b[0].length - a[0].length)) {
-    expanded = expanded.replace(new RegExp(escapeRegExp(alias), "giu"), ` ${canonical} `);
-  }
-
-  const terms = expanded
+  const tokens = expanded
     .replace(/[\u3000,、。/|:;!?！？()\[\]{}]+/gu, " ")
     .split(/\s+/u)
     .map((term) => term.replace(/^[-+]+|[-+]+$/g, ""))
-    .filter((term) => term && !STOP_WORDS.has(term))
-    .filter((term, index, all) => all.indexOf(term) === index)
-    .slice(0, 12);
+    .filter((term) => term && !STOP_WORDS.has(term));
+  const terms = [...new Set(tokens)].slice(0, 12);
 
   return {
     original,
@@ -64,8 +61,6 @@ export function normalizeSearchQuery(value) {
 }
 
 export function normalizeStructuredTerm(value) {
-  const normalized = normalizeUnicode(value).replace(/[\s-]+/g, "_");
-  return ALIASES.get(normalizeUnicode(value)) ?? normalized;
+  const normalized = normalizeUnicode(value);
+  return ALIASES.get(normalized) ?? normalized.replace(/[\s-]+/g, "_");
 }
-
-export const searchAliases = Object.freeze(Object.fromEntries(ALIASES));
