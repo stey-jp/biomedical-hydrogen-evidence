@@ -1,5 +1,4 @@
 import { readFile } from "node:fs/promises";
-import { sha256 } from "../src/utils/hash.js";
 import assert from "node:assert/strict";
 import { testDatabase } from "../fixtures/database.mjs";
 import test from "node:test";
@@ -24,7 +23,20 @@ async function setup(t) {
            ('other-key','Example','example',2026,'10.1000/test','[]','include',1,1,'',''),
            ('private-fixture','Synthetic fixture','fixture',2026,NULL,'[]','include',1,1,'',''),
            ('pending','Pending','pending',2026,NULL,'[]','pending',1,1,'','')`);
+  const terms = testDatabase(t);
+  terms.db.exec(await readFile("migrations-terms/0001_dictionary.sql", "utf8"));
+  const version = "abc1234567890000";
+  const rules = { concepts: [], combinations: {}, connectors: [], sets: [], sides: {}, fixed: [], ambiguous: [] };
+  terms.db.prepare("INSERT INTO dictionary_versions(version,sources,rules,validated) VALUES (?, '[]', ?, 1)")
+    .run(version, JSON.stringify(rules));
+  terms.db.prepare("INSERT INTO dictionary_active VALUES(1,?)").run(version);
+  for (const id of ["dementia", "diabetes"]) {
+    const names = [{ text: id, type: "preferred", locale: "en" }];
+    terms.db.prepare("INSERT INTO concepts VALUES(?,?,'disease',?)").run(version, id, JSON.stringify({ kind: "disease", names, id }));
+    terms.db.prepare("INSERT INTO term_pages VALUES(?,?,1,?)").run(version, id, JSON.stringify({ [" " + id]: [[id]] }));
+  }
   const env = {
+    TERMS: terms.binding,
     NAVI_ENABLED: "true", REVIEW_ADMIN_TOKEN: crypto.randomUUID() + crypto.randomUUID(),
     DB: binding,
   };
@@ -126,14 +138,14 @@ test("bounded POST uses the same active approvals with typed filters and version
   const empty = await json(path, { locale: "ja" });
   assert.equal(empty.preparing, true);
   const version = empty.meta.dictionaryVersion;
-  const source = await readFile(new URL("../src/search/normalize.js", import.meta.url), "utf8");
-  assert.equal(version, (await sha256(source)).slice(0, 16));
+  assert.equal(version, "abc1234567890000");
+  assert.equal(empty.meta.corpusState, "empty");
   for (const body of [{ cursor: "bad" }, { limit: "10" }, { limit: 21 }, { yearFrom: null },
     { freeFullText: "true" }, { authorId: {} }, { unknown: true }, { locale: "fr" }, []]) {
     assert.equal((await request(path, body)).status, 400);
   }
   assert.equal((await request(path + "?query=no", {})).status, 400);
-  assert.equal((await request(path, { query: "あ".repeat(1400) })).status, 413);
+  assert.equal((await request(path, { query: "あ".repeat(5500) })).status, 413);
   assert.equal((await request(navi + "meta/filters", {})).status, 405);
 
   const { publicId } = await json(admin + "decision", await preview());
@@ -150,4 +162,30 @@ test("bounded POST uses the same active approvals with typed filters and version
   assert.equal((await request(path, { cursor: nextCursor.replace(version, "0".repeat(16)) })).status, 409);
   await json(admin + "decision", await preview({ ...input, action: "revoke" }));
   assert.deepEqual((await json(path, filter)).data, []);
+});
+
+test("structured searches match one approved condition, never pending or revoked records", async t => {
+  const { request, json, preview } = await setup(t);
+  const path = navi + "search";
+  const api = "/api/v1/";
+  await json(admin + "decision", await preview());
+  const { groups } = await json(api + "normalize", { query: "dementia" });
+  assert.deepEqual(groups, [{ terms: [{ diseaseId: "dementia" }], mode: "all" }]);
+  assert.equal((await json(api + "suggest", { query: "dem" })).data[0].label, "dementia");
+  const terms = [...groups[0].terms, { diseaseId: "diabetes" }];
+  assert.equal((await json(path, { groups: [{ mode: "any", terms }] })).data.length, 1);
+  assert.equal((await json(path, { groups: [{ mode: "all", terms }] })).data.length, 0);
+  assert.equal((await json(path, { groups, query: "diabetes" })).data.length, 0);
+  assert.equal((await json(path, { groups, rareDiseaseOnly: true })).data.length, 0);
+  assert.equal((await json(path, { groups, query: "水素風呂" })).meta.coverage, "partial");
+  assert.equal((await request(path, { query: "水素風呂", administrationRoute: "inhalation" })).status, 409);
+  assert.equal((await request(path, { groups: [{ mode: "any", terms: [{ symptomId: "dementia" }] }] })).status, 400);
+  assert.equal((await json(api + "search", { groups })).data[0].matches[0].term.diseaseId, "dementia");
+  assert.equal((await json(api + "authors", { query: "author" })).data.length, 1);
+  assert.equal((await request(api + "normalize?query=x", {})).status, 400);
+  assert.equal((await request(api + "terminology/missing")).status, 404);
+  await json(admin + "decision", await preview({ ...input, action: "revoke" }));
+  for (const endpoint of ["navi/search", "search", "authors"]) {
+    assert.deepEqual((await json(api + endpoint, {})).data, []);
+  }
 });

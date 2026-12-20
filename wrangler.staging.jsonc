@@ -35,6 +35,12 @@
       "database_name": "biomedical-hydrogen-evidence-staging",
       "database_id": "81ad40fc-49fa-4591-9e43-03a52917797b",
       "migrations_dir": "migrations"
+    },
+    {
+      "binding": "TERMS",
+      "database_name": "biomedical-terminology-staging",
+      "database_id": "78747a62-5153-40b5-abc7-31ddbf5749d7",
+      "migrations_dir": "migrations-terms"
     }
   ],
   "ratelimits": [

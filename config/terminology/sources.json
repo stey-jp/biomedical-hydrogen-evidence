@@ -1,0 +1,75 @@
+[
+  [
+    "project",
+    "Biomedical Hydrogen Evidence",
+    "日常語・独自訳",
+    "https://github.com/stey-jp/biomedical-hydrogen-evidence/tree/main/config/terminology",
+    "original",
+    "https://github.com/stey-jp/biomedical-hydrogen-evidence/blob/main/DATA_LICENSING.md",
+    "独自作成。公式訳ではありません。"
+  ],
+  [
+    "mondo",
+    "Monarch Initiative",
+    "Mondo Disease Ontology",
+    "https://mondo.monarchinitiative.org/pages/download/",
+    "CC BY 4.0",
+    "https://creativecommons.org/licenses/by/4.0/",
+    "Selected active disease names, exact synonyms and IDs.",
+    "2026-12-01",
+    "mondo.obo"
+  ],
+  [
+    "nando",
+    "DBCLS",
+    "Nanbyo Disease Ontology",
+    "https://nanbyodata.jp/",
+    "CC BY 4.0",
+    "https://creativecommons.org/licenses/by/4.0/",
+    "名称・読み・階層・明示された対応を抽出。",
+    "2026-12-18",
+    "nando.rdf"
+  ],
+  [
+    "mhlw",
+    "厚生労働省",
+    "指定難病病名一覧表",
+    "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000084783.html",
+    "公共データ利用規約 第1.0版",
+    "https://www.mhlw.go.jp/chosakuken/index.html",
+    "Biomedical Hydrogen Evidence が番号・病名・助成開始月を抽出し、対応付け。",
+    "2026-04 snapshot",
+    "mhlw.xlsx"
+  ],
+  [
+    "mesh",
+    "U.S. National Library of Medicine (NLM)",
+    "Medical Subject Headings (MeSH)",
+    "https://www.nlm.nih.gov/databases/download/mesh.html",
+    "NLM MeSH Terms",
+    "https://www.nlm.nih.gov/databases/download/terms_and_conditions_mesh.html",
+    "Modified subset of English Descriptors. Independent translations. No NLM endorsement.",
+    "2027",
+    "mesh.xml"
+  ],
+  [
+    "symp",
+    "Disease Ontology",
+    "Symptom Ontology",
+    "https://github.com/DiseaseOntology/SymptomOntology",
+    "CC0 1.0",
+    "https://creativecommons.org/publicdomain/zero/1.0/",
+    "Active labels, exact synonyms and hierarchy.",
+    "2026-07-30",
+    "symp.obo"
+  ],
+  [
+    "wikidata",
+    "Wikidata contributors",
+    "Wikidata structured data",
+    "https://www.wikidata.org/wiki/Wikidata:Licensing",
+    "CC0 1.0",
+    "https://creativecommons.org/publicdomain/zero/1.0/",
+    "ID-checked labels. Aliases are suggestions only."
+  ]
+]

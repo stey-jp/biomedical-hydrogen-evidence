@@ -1,14 +1,13 @@
 import { validateSearchInput } from "../services/studies.js";
 import { ValidationError, optionalBoolean } from "../utils/validation.js";
 import { errorResponse, jsonResponse } from "../utils/responses.js";
-import { jsonBody } from "../utils/json-body.js";
 import { searchInput } from "./api.js";
 
 function reply(request, data) {
   return jsonResponse(request, data, { cacheControl: "no-store", headers: { "x-robots-tag": "noindex, nofollow" } });
 }
 
-async function search(db, params) {
+export async function search(db, params, conditions) {
   const input = searchInput(params);
   // Cursor uses the stable public ID. Never expose a candidate row number.
   const cursor = input.cursor?.match(/^(\d{4})_(NAV-[a-f0-9]{24})$/u);
@@ -23,6 +22,7 @@ async function search(db, params) {
   if (filters.normalizedQuery.ftsQuery) {
     add("candidate_id IN (SELECT rowid FROM navi_search WHERE navi_search MATCH ?)", filters.normalizedQuery.ftsQuery);
   }
+  if (conditions) add("json_extract(card,'$.condition.value') IN (SELECT value FROM json_each(?))", JSON.stringify(conditions));
   if (filters.yearFrom) add("publication_year>=?", filters.yearFrom);
   if (filters.yearTo) add("publication_year<=?", filters.yearTo);
   if (filters.speciesType) add("json_extract(card,'$.speciesType')=?", filters.speciesType);
@@ -46,45 +46,6 @@ async function search(db, params) {
   };
 }
 
-// First 16 hex digits of the SHA-256 of the staging search dictionary (src/search/normalize.js).
-// Keep GET clients on their original cursors. The site uses versioned JSON POSTs.
-const dictionaryVersion = "20ab8caba30c0aa5";
-const searchTypes = {
-  query: "string", locale: "string", speciesType: "string", studyDesign: "string",
-  administrationRoute: "string", condition: "string", authorId: "string", cursor: "string",
-  yearFrom: "number", yearTo: "number", limit: "number",
-  humanVerifiedOnly: "boolean", freeFullText: "boolean", hasAbstract: "boolean",
-};
-
-async function searchPost(request, db) {
-  let body;
-  try {
-    body = await jsonBody(request, 4096);
-  } catch (error) {
-    const status = error instanceof RangeError ? 413 : 400;
-    return errorResponse(request, status, "invalid_request", "Expected a JSON object up to 4096 bytes.");
-  }
-  const params = new Map(Object.entries(body));
-  for (const [name, value] of params) {
-    if (!Object.hasOwn(searchTypes, name) || typeof value !== searchTypes[name] ||
-        (typeof value === "string" && (!value.trim() || /\p{Cc}/u.test(value)))) {
-      throw new ValidationError("Invalid search parameter");
-    }
-  }
-  if (params.has("locale") && params.get("locale") !== "ja") throw new ValidationError("Invalid locale");
-  if (params.has("cursor")) {
-    const match = /^([a-f0-9]{16})[.]([a-zA-Z0-9]{44})$/u.exec(params.get("cursor"));
-    if (!match) throw new ValidationError("Invalid cursor");
-    if (match[1] !== dictionaryVersion) return errorResponse(request, 409, "stale_cursor", "Restart the search.");
-    const key = atob(match[2]);
-    if (!/^\d{4}:NAV-[a-f0-9]{24}$/u.test(key)) throw new ValidationError("Invalid cursor");
-    params.set("cursor", key.replace(":", "_"));
-  }
-  const page = await search(db, params);
-  if (page.nextCursor) page.nextCursor = dictionaryVersion + "." + btoa(page.nextCursor.replace("_", ":"));
-  return reply(request, { ...page, meta: { dictionaryVersion } });
-}
-
 async function suggestions(db) {
   const [authors, conditions] = await db.batch([
     db.prepare(`SELECT DISTINCT json_extract(a.value,'$.value') AS value,json_extract(a.value,'$.label') AS label
@@ -99,10 +60,6 @@ export async function handleNavi(request, db) {
   const url = new URL(request.url);
   const path = url.pathname.slice("/api/v1/navi/".length);
   try {
-    if (request.method === "POST" && path === "search") {
-      if (url.search) throw new ValidationError("Use only the JSON body");
-      return await searchPost(request, db);
-    }
     if (request.method !== "GET") return errorResponse(request, 405, "method_not_allowed", "Read only.");
     if (path === "search") return reply(request, await search(db, url.searchParams));
     if (path === "meta/filters") return reply(request, await suggestions(db));

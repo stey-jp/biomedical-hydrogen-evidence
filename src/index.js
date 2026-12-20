@@ -1,3 +1,4 @@
+import { handleTerminology } from "./routes/terminology.js";
 import { handleNavi } from "./routes/navi.js";
 import { handleApi } from "./routes/api.js";
 import { handleMcp } from "./routes/mcp.js";
@@ -110,6 +111,10 @@ export async function handleRequest(request, env, ctx = {}) {
   if (url.pathname.startsWith("/api/v1/")) {
     const limited = await enforceRateLimit(request, env.API_RATE_LIMITER, "api");
     if (limited) return limited;
+    if (env.NAVI_ENABLED === "true") {
+      const response = await handleTerminology(request, env.DB, env.TERMS);
+      if (response) return response;
+    }
     if (env.NAVI_ENABLED === "true" && url.pathname.startsWith("/api/v1/navi/")) {
       return handleNavi(request, env.DB);
     }

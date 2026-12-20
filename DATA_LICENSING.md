@@ -55,3 +55,19 @@ Discovery manifestとD1 candidate tableは書誌metadata、source attribution、
 ## Human review artifacts
 
 Candidate/field review CSVはGit対象外のlocal artifactです。review resultとしてD1へ保存するのはdecision、理由、reviewer identifier、artifact hash、短いprovenance参照です。reviewer identifierは非公開監査情報とし、認証済みreview route/CSV以外の一般公開APIへ返しません。review作業でも論文全文、PDF、長いabstract、長い引用をIssueやPull Requestへ複製しません。
+
+## 医学用語の出典と利用範囲
+
+取得日は2026-12-20。各資料のURL、チェックサム、版は [取得台帳](config/terminology/lock.json) と [出典台帳](config/terminology/sources.json) に分離した。表の「可」は記載した抽出範囲と条件のもとでの扱い。Gitには外部原本・外部由来の辞書ダンプを含めない。
+
+|配布元・対象資料|商用|加工|REST・MCP|Git再配布の扱い|条件と加工範囲|
+|---|---|---|---|---|---|
+|Monarch Initiative [MONDO](https://mondo.monarchinitiative.org/pages/download/) 2026-12-01|可|可|可|帰属表示で可・原本除外|[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。疾患名・厳密な同義語・階層・IDのみ|
+|DBCLS [NANDO](https://nanbyodata.jp/) 2026-12-18|可|可|可|帰属表示で可・原本除外|[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。和英名・読み・階層・対応ID・告示番号。小児区分から指定難病を推測しない|
+|[厚生労働省 指定難病病名一覧表](https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000084783.html) 令和8年4月時点|可|可|可|出典・加工表示で可・原本除外|[公共データ利用規約第1.0版の適用範囲](https://www.mhlw.go.jp/chosakuken/index.html)。Biomedical Hydrogen Evidence が番号、病名、助成開始月を抽出して照合。第三者資料は除外|
+|Disease Ontology [SYMP](https://github.com/DiseaseOntology/SymptomOntology) 2026-07-30|可|可|可|可・原本除外|[CC0](https://creativecommons.org/publicdomain/zero/1.0/)。症状・同義語・階層・廃止と置換の情報|
+|Wikidata contributors [構造化データ](https://www.wikidata.org/wiki/Wikidata:Licensing) 2026-12-20|可|可|可|可・原本除外|[CC0](https://creativecommons.org/publicdomain/zero/1.0/)。照合済み5項目のラベルと別名候補。記事や画像は対象外|
+|U.S. National Library of Medicine [MeSH 2027](https://www.nlm.nih.gov/databases/download/mesh.html) English Descriptors|可|可|出典・使用版・加工を表示|原本・抽出辞書とも除外|[NLM MeSH Terms](https://www.nlm.nih.gov/databases/download/terms_and_conditions_mesh.html)。解剖・徴候症状の英語名・UI・階層を抽出。翻訳製品と説明文は除外。独自訳はNLMの公式訳ではなく、NLMの推奨を意味しない|
+|Biomedical Hydrogen Evidence [自作辞書](config/terminology/everyday.json) 2026.12.20.1|可|可|可|自作部分を収録|本プロジェクトの独自表現・語の組み合わせ規則。外部ID参照は出典を維持|
+
+APIの attribution と /sources の出典表示は利用先でも維持する。外部データには各資料の利用条件が適用される。傷病名マスター、MEDIS、WHO ICTRPは用語取込に使用しない。
