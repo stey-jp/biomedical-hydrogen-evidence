@@ -14,6 +14,7 @@ export function testDatabase(t) {
       return {
         bind(...values) { args = values; return this; },
         first() { return statement.get(...args); },
+        run() { return statement.run(...args); },
         all() { return { results: statement.all(...args) }; },
       };
     },

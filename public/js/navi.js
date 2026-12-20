@@ -1,3 +1,4 @@
+import { showExplanation } from "./navi-explanation.js";
 import { facts, label, safeHttpUrl } from "./dom.js";
 import { action, focusOn, icon, stateBox } from "./ui.js";
 
@@ -279,6 +280,8 @@ export function initNavi({ api, openDialog, closeDialog, sourceLink, reviewerVal
     const external = text("span", "原典を開く（別タブ）", "link-ext");
     external.prepend(icon("external"));
     el("navi-projection").replaceChildren(titleFor(card, "bib-title"), table, text("span", "論文の詳細を見る", "navi-btn"), external);
+    if (active && card.source === "https://pubmed.ncbi.nlm.nih.gov/22520831/" && !el("environment").hidden)
+      showExplanation({card,host:el("navi-projection"),api,post,text,reviewerValue});
     const groups = [
       ["英語原題", ""],
       ["発行年・掲載誌・著者", [card.publicationYear, card.journal, card.authors.map(a => a.label).join("、")].filter(Boolean).join(" ／ ")],

@@ -61,7 +61,7 @@ async function setup(t, everyday = false) {
     const result = await json(admin + "preview", values);
     return { ...values, confirmHash: result.hash, confirm: true };
   }
-  return { db, request, json, preview };
+  return { db, request, json, preview, env };
 }
 
 test("symptom completion preserves body, side and replacement range without interpreting fragments or negations", async t => {
@@ -250,4 +250,66 @@ test("structured searches match one approved condition, never pending or revoked
   for (const endpoint of ["navi/search", "search", "authors"]) {
     assert.deepEqual((await json(api + endpoint, {})).data, []);
   }
+});
+
+test("one approved pilot triggers one background, private until a revision-bound human review, removed on revoke",async t=>{
+  const {generateExplanation}=await import("../src/services/navi-explanation.js");
+  const {db,request,json,preview,env}=await setup(t);
+  env.STAGING="true";
+  env.OPENAI_NAVI_API_KEY="test only";
+  // Real identifiers of the configured pilot, synthetic local data and provider responses.
+  db.exec(`UPDATE study_candidates SET pmid='22520831',doi='10.1186/2045-9912-2-12' WHERE candidate_key='private-key';
+    INSERT INTO navi_art_references VALUES ('style',0,X'01'),('guide',0,X'02'),('example',0,X'03')`);
+  const proof=await preview({...input,license:"cc_by_2.0",administrationRoute:"hydrogen_rich_water"});
+  assert.equal(db.prepare("SELECT count(*) n FROM navi_explanations").get().n,0);
+  const {publicId}=await json(admin+"decision",proof);
+  const path=admin+"explanations/"+publicId;
+  const detail=navi+"studies/"+publicId;
+  assert.equal((await request(path,null,{cookie:""})).status,401);
+  assert.equal((await json(path)).state,"queued");
+  const calls=[];
+  let reject=true;
+  const mock={abstractFor:async()=>({text:"test only ".repeat(50)}),fetchImpl:async(url,init)=>{
+    calls.push(url);
+    if (url.endsWith("/images/edits")){
+      assert.equal(init.body.getAll("image[]").length,3);
+      assert.equal(init.body.get("n"),"1");
+      const bytes=Buffer.alloc(44);
+      bytes.write("RIFF");bytes.writeUInt32LE(36,4);bytes.write("WEBPVP8 ",8);
+      bytes.writeUInt16LE(1024,26);bytes.writeUInt16LE(1536,28);
+      return Response.json({data:[{b64_json:bytes.toString("base64")}]});
+    }
+    const body=JSON.parse(init.body);
+    assert.equal(body.store,false);
+    const result=body.text.format.name==="study_summary" ?
+      {title:"疑問？",overview:"対象",steps:["a","b","c"],results:"結果",limitations:"限界",scenes:Array(6).fill("private scene")} :
+      {textFree:!reject,clearTextAreas:true,accurate:true,complete:true,note:"確認"};
+    return Response.json({status:"completed",output:[{content:[{type:"output_text",text:JSON.stringify(result)}]}]});
+  }};
+  await Promise.all([generateExplanation(env,mock),generateExplanation(env,mock)]);
+  assert.equal(calls.length,3);
+  const blocked=await json(path);
+  assert.equal(blocked.state,"blocked");
+  const approve={action:"approve",revision:blocked.revision,confirm:true,reviewer:"test",attempt:1};
+  assert.equal((await request(path,approve)).status,409);
+  assert.equal((await request(path,{...approve,action:"regenerate"},{origin:"https://other.test"})).status,403);
+  await json(path,{...approve,action:"regenerate"});
+  reject=false;
+  await generateExplanation(env,mock);
+  const draft=await json(path);
+  assert.equal(draft.state,"review");
+  const image=navi+"illustrations/"+publicId+"/"+draft.revision+".webp";
+  assert.equal((await request(image)).status,404);
+  assert.equal((await json(detail)).explanation,undefined);
+  assert.equal((await request(path,approve)).status,409);
+  await json(path,{...approve,revision:draft.revision,attempt:2});
+  const result=await json(detail);
+  assert.equal(result.explanation.summary.title,"疑問？");
+  assert.doesNotMatch(JSON.stringify(result),/private scene|reviewer|"report"/);
+  assert.equal((await request(image)).headers.get("content-type"),"image/webp");
+  await generateExplanation(env,mock);
+  assert.equal(calls.length,6);
+  await json(admin+"decision",await preview({...input,action:"revoke"}));
+  assert.equal((await request(image)).status,404);
+  assert.equal((await json(path)).state,"none");
 });

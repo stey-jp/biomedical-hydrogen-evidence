@@ -65,8 +65,21 @@ export async function handleNavi(request, db) {
     if (path === "meta/filters") return reply(request, await suggestions(db));
     const match = path.match(/^studies\/(NAV-[a-f0-9]{24})$/u);
     if (match) {
-      const row = await db.prepare("SELECT card FROM navi_publications WHERE public_id=?").bind(match[1]).first();
-      if (row) return reply(request, { data: JSON.parse(row.card) });
+      const row = await db.prepare(`SELECT p.card,e.body,e.revision FROM navi_publications p
+        LEFT JOIN navi_explanations e ON e.event_id=p.event_id AND e.state='approved'
+        WHERE p.public_id=?`).bind(match[1]).first();
+      if (row) return reply(request, { data: JSON.parse(row.card),
+        ...(row.body && { explanation: { ...JSON.parse(row.body), approved:true, revision: row.revision } }) });
+    }
+    const art = path.match(/^illustrations\/(NAV-[a-f0-9]{24})\/([a-f0-9-]{36})\.webp$/u);
+    if (art) {
+      const row = await db.prepare(`SELECT e.illustration FROM navi_explanations e
+        JOIN navi_publications p ON p.event_id=e.event_id
+        WHERE p.public_id=? AND e.revision=? AND e.state='approved'`).bind(art[1],art[2]).first();
+      if (row) return new Response(new Uint8Array(row.illustration), {headers:{
+        "Content-Type":"image/webp","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff",
+        "X-Robots-Tag":"noindex, nofollow"
+      }});
     }
     return errorResponse(request, 404, "not_found", "Not found.");
   } catch (error) {

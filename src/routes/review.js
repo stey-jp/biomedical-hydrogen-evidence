@@ -419,6 +419,43 @@ export async function handleReview(request, env, options = {}) {
   }
   if (env.NAVI_ENABLED === "true" && url.pathname.startsWith("/api/review/v1/navi/")) {
     try {
+      const art = /^\/api\/review\/v1\/navi\/explanations\/(NAV-[a-f0-9]{24})(\/image)?$/.exec(url.pathname);
+      if (env.STAGING === "true" && art) {
+        const db = env.DB;
+        const id = art[1];
+        if (request.method === "GET") {
+          if (art[2]) {
+            const row = await db.prepare("SELECT illustration FROM navi_explanations WHERE public_id=? AND revision=?")
+              .bind(id,url.searchParams.get("revision")).first();
+            if (row?.illustration) return new Response(new Uint8Array(row.illustration),{headers:{
+              "Content-Type":"image/webp","Cache-Control":"private,no-store","Cross-Origin-Resource-Policy":"same-origin",
+              "X-Content-Type-Options":"nosniff"
+            }});
+            return securedError(request,404,"not_found","画像がありません。");
+          }
+          const row = await db.prepare(`SELECT state,revision,body,report,attempt,updated_at,
+            updated_at < datetime('now','-20 minutes') AS stale FROM navi_explanations WHERE public_id=?`).bind(id).first();
+          return securedJson(request,row ? {...row,body:JSON.parse(row.body),report:JSON.parse(row.report)} : {state:"none"});
+        }
+        if (request.method === "POST" && !art[2]) {
+          if (!sameOrigin(request)) return securedError(request,403,"invalid_origin","Same-origin request required.");
+          const input = await jsonBody(request,maxBodyBytes);
+          if (input.confirm !== true || !Number.isInteger(input.attempt)) throw new ValidationError("操作を確認してください。");
+          let result;
+          if (input.action === "approve" && typeof input.reviewer === "string" && input.reviewer.trim() &&
+              input.reviewer.length <= 100 && typeof input.revision === "string") {
+            result = await db.prepare(`UPDATE navi_explanations SET state='approved',reviewer=?,approved_at=CURRENT_TIMESTAMP
+              WHERE public_id=? AND state='review' AND revision=? AND attempt=? RETURNING state`)
+              .bind(input.reviewer.trim(),id,input.revision,input.attempt).first();
+          } else if (input.action === "regenerate") {
+            result = await db.prepare(`UPDATE navi_explanations SET state='queued',attempt=attempt+1,updated_at=CURRENT_TIMESTAMP,
+              revision=NULL,body=NULL,illustration=NULL,report=NULL WHERE public_id=? AND attempt=? AND
+              (state IN ('review','blocked','failed') OR (state='running' AND updated_at < datetime('now','-20 minutes')))
+              RETURNING state`).bind(id,input.attempt).first();
+          }
+          return result ? securedJson(request,result) : securedError(request,409,"revision_changed","最新の状態を確認してください。");
+        }
+      }
       if (request.method === "GET" && url.pathname === "/api/review/v1/navi/candidates") {
         return securedJson(request, await listNaviCandidates(env.DB, url.searchParams));
       }

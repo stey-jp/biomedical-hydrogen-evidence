@@ -1,5 +1,6 @@
 import { handleTerminology } from "./routes/terminology.js";
 import { handleNavi } from "./routes/navi.js";
+import { generateExplanation } from "./services/navi-explanation.js";
 import { handleApi } from "./routes/api.js";
 import { handleMcp } from "./routes/mcp.js";
 import { handleReview } from "./routes/review.js";
@@ -163,6 +164,6 @@ export default {
     }
   },
   scheduled(controller, env, ctx) {
-    ctx.waitUntil(handleScheduled(env));
+    ctx.waitUntil(env.STAGING === "true" ? generateExplanation(env) : handleScheduled(env));
   },
 };
