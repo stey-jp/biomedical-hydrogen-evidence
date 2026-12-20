@@ -67,7 +67,9 @@ async function setup(t, everyday = false) {
 test("symptom completion preserves body, side and replacement range without interpreting fragments or negations", async t => {
   const { json } = await setup(t, true);
   const suggest = async query => (await json("/api/v1/suggest", { query })).data;
-  assert.ok((await suggest("症状")).every(item => item.kind === "symptom"));
+  const symptoms = await suggest("症状");
+  assert.equal(symptoms.length, 6);
+  assert.ok(symptoms.every(item => item.kind === "symptom"));
   for (const [query, label] of [["手が", "手のしびれ"], ["手がしび", "手のしびれ"],
     ["手に痺", "手のしびれ"], ["足がむく", "足のむくみ"], ["膝が痛", "膝の痛み"]]) {
     assert.equal((await suggest(query))[0].label, label);
@@ -76,6 +78,12 @@ test("symptom completion preserves body, side and replacement range without inte
   assert.equal(left.label, "左手のしびれ");
   assert.deepEqual(left.replaceRange, { start: 7, end: 12 });
   assert.equal(left.group.terms[0].side, "left");
+  for (const [query, label] of [["両手が痺れています", "両手のしびれ"], ["手の指がしびれる", "手指のしびれ"],
+    ["疲労", "だるさ"], ["体がだるいです", "だるさ"]]) {
+    const [item] = await suggest(query);
+    assert.equal(item.label, label);
+    assert.deepEqual((await json("/api/v1/normalize", { query })).groups, [item.group]);
+  }
   const [both] = await suggest("手足がしび");
   assert.equal(both.group.mode, "any");
   assert.deepEqual(both.group.terms.map(t => t.bodyPartId), ["b-hand", "b-foot"]);

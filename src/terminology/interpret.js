@@ -57,10 +57,14 @@ function vocabulary(dict) {
   }
   // Expand only affirmative forms of known words, never strip arbitrary verb endings.
   for (const c of items.values()) {
+    if (c.id === "b-finger") c.forms.push("手の指");
     if (c.kind !== "symptom") continue;
+    if (c.id === "s-fatigue") {
+      c.forms.push("疲労", "疲れ", "体がだるい", "身体がだるい");
+    }
     for (const word of new Set(c.forms)) {
       if (word === "しびれ" || word === "痺れ") {
-        for (const suffix of ["る", "た", "てる", "ている", "ます", "ています", "てます", "がある", "があります"])
+        for (const suffix of ["る", "た", "てる", "ている", "ます", "ています", "てます", "がある", "があります", "がする", "がします"])
           c.forms.push(word + suffix);
       } else if (word === "むくむ") {
         c.forms.push("むくんだ", "むくんでいる", "むくんでいます", "むくみます");
@@ -77,6 +81,7 @@ export function labelFor(t, items, lang, rules) {
   const fixed = rules.fixed.find((f) => identity(f) === identity({ ...t, side: undefined }));
   let prefix = "";
   if (t.side) prefix = lang === "en" ? t.side + " " : rules.sides[t.side][0];
+  if (lang === "ja" && t.side === "bilateral" && ["b-hand", "b-foot"].includes(t.bodyPartId)) prefix = "両";
   if (!s || !b) return prefix + (s || b);
   if (lang === "ja") return prefix + (fixed?.ja ?? (t.bodyPartId === "b-foot" ? "足" : b) + "の" + s);
   return prefix + b + (lang === "en" ? " " : "") + s;
