@@ -1,3 +1,4 @@
+import { createTitleTranslations } from "./review-titles.js";
 import { initNavi } from "./navi.js";
 
 const state = {
@@ -6,7 +7,6 @@ const state = {
   progress: null,
   lastSaved: null,
   duplicateTarget: null,
-  translationDisabled: false,
   abstracts: new Map(),
   bookmarks: new Map(),
   bookmarkReviewer: "",
@@ -327,29 +327,13 @@ async function moveCandidate(direction) {
   }
 }
 
-function titleTranslation(candidate) {
-  const container = document.createElement("section");
-  container.className = "title-translation";
-  container.append(text("span", "日本語参考訳", "translation-label"));
-  if (candidate.translatedTitle) {
-    const translation = text("p", candidate.translatedTitle);
-    translation.lang = "ja";
-    container.append(translation);
-  } else if (candidate.translationStatus === "loading") {
-    container.append(text("p", "翻訳を読み込んでいます…", "translation-pending"));
-  } else {
-    const message = candidate.translationError === "translation_disabled" || state.translationDisabled
-      ? "翻訳APIの設定後に日本語訳を表示します。"
-      : "日本語訳を取得できませんでした。";
-    container.append(text("p", message, "translation-pending"));
-    if (!state.translationDisabled) {
-      const retry = text("button", "再試行", "translation-retry");
-      retry.type = "button";
-      retry.addEventListener("click", () => loadTitleTranslations([candidate]));
-      container.append(retry);
-    }
-  }
-  return container;
+const titles = createTitleTranslations(api, text);
+
+function abstractButton(candidate) {
+  const button = text("button", "要旨対訳", "source-link abstract-button");
+  button.type = "button";
+  button.onclick = () => openAbstract(candidate);
+  return button;
 }
 
 function renderCandidate() {
@@ -370,7 +354,7 @@ function renderCandidate() {
   const heading = text("h2", candidate.title);
   heading.lang = candidate.language ?? "en";
   fragment.append(heading);
-  fragment.append(titleTranslation(candidate));
+  fragment.append(titles.render(candidate));
   const metadata = [
     candidate.publicationYear,
     candidate.journal,
@@ -407,10 +391,7 @@ function renderCandidate() {
   bookmarkButton.addEventListener("click", () => toggleBookmark(candidate));
   actions.append(bookmarkButton);
   if (candidate.pmid || candidate.pmcid || candidate.doi) {
-    const abstractButton = text("button", "要旨対訳", "source-link abstract-button");
-    abstractButton.type = "button";
-    abstractButton.addEventListener("click", () => openAbstract(candidate));
-    actions.append(abstractButton);
+    actions.append(abstractButton(candidate));
   }
   fragment.append(actions);
   elements.candidate.replaceChildren(fragment);
@@ -431,60 +412,36 @@ function renderProgress() {
 async function loadProgress() {
   const hint = elements["screening-hint"].value;
   const result = await api(`/api/review/v1/progress?screeningHint=${encodeURIComponent(hint)}`);
+  if (hint !== elements["screening-hint"].value) return;
   state.progress = result.data;
   renderProgress();
 }
 
-async function loadTitleTranslations(candidates) {
-  const requested = candidates.filter((candidate) => !candidate.translatedTitle);
-  if (!requested.length) return;
-  requested.forEach((candidate) => { candidate.translationStatus = "loading"; });
-  renderCandidate();
-  try {
-    const result = await api("/api/review/v1/translations/titles", {
-      method: "POST",
-      body: JSON.stringify({ candidateKeys: requested.map((candidate) => candidate.candidateKey) }),
-    });
-    const translations = new Map(result.data.map((item) => [item.candidateKey, item]));
-    if (result.data.some((item) => item.errorCode === "translation_disabled")) {
-      state.translationDisabled = true;
-    }
-    requested.forEach((candidate) => {
-      const translation = translations.get(candidate.candidateKey);
-      candidate.translatedTitle = translation?.translatedText ?? "";
-      candidate.translationProvider = translation?.provider;
-      candidate.translationError = translation?.errorCode;
-      candidate.translationStatus = candidate.translatedTitle ? "ready" : "error";
-    });
-  } catch (error) {
-    if (error.code === "translation_disabled") state.translationDisabled = true;
-    requested.forEach((candidate) => { candidate.translationStatus = "error"; });
-  }
-  renderCandidate();
-}
-
+let queueRequest;
 async function loadQueue({ reset = false } = {}) {
-  if (state.loading) return;
+  if (state.loading && !reset) return;
+  queueRequest?.abort();
+  const request = queueRequest = new AbortController();
   state.loading = true;
   if (reset) state.queue = [];
   renderCandidate();
   try {
     const hint = elements["screening-hint"].value;
     const reviewStatus = elements["review-status"].value;
-    const result = await api(`/api/review/v1/queue?screeningHint=${encodeURIComponent(hint)}&reviewStatus=${encodeURIComponent(reviewStatus)}&limit=20`);
+    const result = await api(`/api/review/v1/queue?screeningHint=${encodeURIComponent(hint)}&reviewStatus=${encodeURIComponent(reviewStatus)}&limit=20`, { signal: request.signal });
+    if (request.signal.aborted) return;
     const existing = new Set(state.queue.map((candidate) => candidate.candidateKey));
-    const added = [];
-    result.data.forEach((candidate) => {
-      if (!existing.has(candidate.candidateKey)) {
-        candidate.translationStatus = "loading";
-        state.queue.push(candidate);
-        added.push(candidate);
-      }
-    });
-    if (added.length) loadTitleTranslations(added);
+    const added = result.data.filter(candidate => !existing.has(candidate.candidateKey));
+    state.queue.push(...added);
+    titles.load(added);
+  } catch (error) {
+    if (!request.signal.aborted) throw error;
   } finally {
-    state.loading = false;
-    renderCandidate();
+    if (queueRequest === request) {
+      queueRequest = null;
+      state.loading = false;
+      renderCandidate();
+    }
   }
 }
 
@@ -499,11 +456,10 @@ function bookmarkSourceUrl(candidate) {
 
 async function showBookmarkedCandidate(candidate) {
   const existing = state.queue.find((item) => item.candidateKey === candidate.candidateKey);
-  const viewed = existing ?? { ...candidate, translationStatus: "loading" };
+  const viewed = existing ?? { ...candidate };
   state.queue = [viewed, ...state.queue.filter((item) => item.candidateKey !== candidate.candidateKey)];
   await closeDialog(elements["bookmark-dialog"]);
   renderCandidate();
-  if (!viewed.translatedTitle) loadTitleTranslations([viewed]);
   window.scrollTo({ top: 0, behavior: "auto" });
 }
 
@@ -857,7 +813,15 @@ function renderAbstract(abstract) {
   elements["abstract-content"].replaceChildren(fragment);
 }
 
+let abstractRequest;
+elements["abstract-dialog"].addEventListener("close", () => {
+  abstractRequest?.abort();
+  elements["abstract-content"].replaceChildren();
+});
+
 async function openAbstract(candidate) {
+  abstractRequest?.abort();
+  const request = abstractRequest = new AbortController();
   openDialog(elements["abstract-dialog"]);
   const cached = state.abstracts.get(candidate.candidateKey);
   if (cached) {
@@ -869,18 +833,20 @@ async function openAbstract(candidate) {
     const result = await api("/api/review/v1/translations/abstract", {
       method: "POST",
       body: JSON.stringify({ candidateKey: candidate.candidateKey }),
+      signal: request.signal,
     });
+    if (request.signal.aborted) return;
     state.abstracts.set(candidate.candidateKey, result.data);
     renderAbstract(result.data);
   } catch (error) {
-    if (error.code === "translation_disabled") state.translationDisabled = true;
+    if (request.signal.aborted) return;
     const message = abstractErrorMessages[error.code]
       ?? "要旨対訳を取得できませんでした。時間をおいて再試行してください。";
     elements["abstract-content"].replaceChildren(text("p", message, "abstract-status"));
   }
 }
 
-const configureNavi = initNavi({ api, openDialog, closeDialog, sourceLink, reviewerValue, text });
+const configureNavi = initNavi({ api, openDialog, closeDialog, sourceLink, reviewerValue, text, titles, abstractButton });
 
 async function loadReview(session) {
   // The isolated staging import contains bibliography only, with the default screening hint.
@@ -989,8 +955,12 @@ elements["login-form"].addEventListener("submit", async (event) => {
 elements["options-button"].addEventListener("click", () => openDialog(elements["options-dialog"]));
 elements["close-options"].addEventListener("click", () => closeDialog(elements["options-dialog"]));
 elements.logout.addEventListener("click", async () => {
-  await api("/api/review/v1/session", { method: "DELETE" }).catch(() => {});
-  showLogin();
+  try {
+    await api("/api/review/v1/session", { method: "DELETE" });
+    location.reload();
+  } catch {
+    showToast("ログアウトできませんでした。再試行してください。");
+  }
 });
 elements["export-csv"].addEventListener("click", () => {
   const hint = encodeURIComponent(elements["screening-hint"].value);

@@ -31,3 +31,24 @@ test("colloquial controls use reference-translation wording without a level badg
   assert.match(styles, /--range-position/u);
   assert.match(styles, /\.bookmark-count-button[^\n]*justify-content: center/u);
 });
+
+test("review and publication rows share an in-flight request, never reusing it for a changed title", async () => {
+  const { createTitleTranslations } = await import("../public/js/review-titles.js");
+  const requests = [];
+  const titles = createTitleTranslations(async (path, options) => {
+    assert.equal(path, "/api/review/v1/translations/titles");
+    const keys = JSON.parse(options.body).candidateKeys;
+    requests.push(keys);
+    return { data: keys.map(candidateKey => ({ candidateKey, translatedText: "参考訳" + requests.length })) };
+  });
+  const row = { candidateKey: "test", title: "first" };
+  const copy = { ...row };
+  const changed = { ...row, title: "changed" };
+  titles.load([row, { candidateKey: "second", title: "second" }]);
+  titles.load([copy]);
+  titles.load([changed]);
+  await new Promise(resolve => setImmediate(resolve));
+  titles.load([row]);
+  assert.deepEqual(requests, [["test", "second"], ["test"]]);
+  assert.deepEqual([row, copy, changed].map(item => item.translatedTitle), ["参考訳1", "参考訳1", "参考訳2"]);
+});

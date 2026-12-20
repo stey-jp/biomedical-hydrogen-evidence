@@ -29,7 +29,7 @@ npm run deploy
 - 直前の判定は同じ画面で再表示して修正できます。修正も上書きではなく新しいreview eventとして残ります。
 - 論文カードは左右スワイプまたは「前の論文」「次の論文」で、判定を保存せずに前後移動できます。未判定・保留済み・採用済みの各表示状態で共通です。
 - `CSV書き出し`は選択中キューの判定済み行を、既存importに必要な`candidate_key`、`decision`、`reason`、`reviewer`を含むCSVとして保存します。
-- タイトルは英語原文の直下にDeepLの日本語参考訳を表示します。EN→JA用語集を初回に自動作成し、原文SHA-256、provider model、用語集version、翻訳時刻とともにD1へcacheします。タイトル変更時はhash不一致で再翻訳します。
+- タイトルは英語原文の直下にDeepLの日本語参考訳を表示します。EN→JA用語集は初回に同名・同一言語・同じ対訳のものを再利用し、なければ作成します。原文SHA-256、provider model、用語集version、翻訳時刻とともにD1へcacheします。タイトル変更時はhash不一致で再翻訳します。
 - `要旨対訳`は候補の出版社と識別子に応じて取得元を振り分けます。Springer NatureまたはElsevierを判定できる場合は出版社公式API、PMCIDはEurope PMC、PMIDはPubMed、その他のDOIはCrossrefをそれぞれ優先し、未収録の場合は残りの取得元、OpenAlex要旨インデックス、OpenAIRE Research Graphへfallbackします。文単位で原文と日本語参考訳を並べ、要旨本文・要旨訳はD1へ保存せず、そのブラウザタブのmemoryだけで再利用します。利用条件にかかわらず原資料へのlinkを残します。
 - 掲載誌の`引用指標`はOpenAlex `2yr_mean_citedness`を表示します。これはClarivateの公式Journal Impact Factorではありません。誌名は無料のNLM Catalog（補助的にCrossref）でISSNへ解決し、OpenAlexのISSNと一致した場合だけ採用します。ISSNを解決できない場合は、完全誌名または各単語の前方一致で安全に略称を照合します。値がない場合は未収録と表示します。Cron Triggerは毎時、未収録または30日以上古い誌名をreview待ちの表示順で最大12件更新し、年・取得時刻・OpenAlex sourceをD1へ保持します。個別の外部APIエラーはその誌名だけを次回へ繰り越します。
 - 翻訳は判断補助です。意味がずれる可能性があるため、採否・重複の最終判断では英語原文と原資料を優先します。日本語参考訳だけを根拠に自動判定・公開昇格・`human_verified`化しません。
@@ -115,4 +115,6 @@ npx wrangler d1 execute biomedical-hydrogen-evidence --local --command="PRAGMA f
 
 `/api/review/v1/navi/` は既存のレビューセッションと同一オリジンのPOSTを使用します。確認用SHA-256は環境、候補、版、操作、担当者、表示内容に結び付きます。D1の条件付きINSERTとトリガーで履歴、掲載データ、全文検索用の索引を一緒に更新します。採用の解除や対象書誌の変更で掲載は失効します。再採用だけでは掲載は復活しません。
 
-`wrangler.staging.jsonc` は専用のWorkerとD1を使います。定期収集、翻訳、AIキーは不要です。`REVIEW_ADMIN_TOKEN` は環境別のsecretとして管理します。本番設定では `NAVI_ENABLED` を有効化していません。ステージングの承認や認証情報を本番へ移さないでください。テスト用fixtureの投入はローカルに限定します。
+`wrangler.staging.jsonc` は専用のWorkerとD1を使います。定期収集とOpenAIキーは不要です。管理画面の参考訳にはこのWorkerのSecretに `DEEPL_API_KEY`（DeepL API Free）を登録します。`REVIEW_ADMIN_TOKEN` は環境別のsecretとして管理します。本番設定では `NAVI_ENABLED` を有効化していません。ステージングの承認や認証情報を本番へ移さないでください。テスト用fixtureの投入はローカルに限定します。
+
+掲載管理の一覧と審査画面は通常のレビューと同じ認証済み翻訳APIを使います。表示する最大20件の原題をまとめ、D1の原題ハッシュが一致する訳は再利用します。「要旨対訳」は押したときだけ取得し、抄録や要旨訳をD1に保存しません。掲載プレビューと一般向け検索には参考訳を含めません。翻訳が失敗した場合も原題を表示して個別に再試行できます。

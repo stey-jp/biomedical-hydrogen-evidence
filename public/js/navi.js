@@ -1,4 +1,4 @@
-export function initNavi({ api, openDialog, closeDialog, sourceLink, reviewerValue, text }) {
+export function initNavi({ api, openDialog, closeDialog, sourceLink, reviewerValue, text, titles, abstractButton }) {
   const rightsLabels = {
     unknown: "利用条件未確認", restricted: "利用制限あり", cc_by_nc: "CC BY-NC（非営利限定）",
     public_domain: "パブリックドメイン", cc_by: "CC BY", cc0: "CC0",
@@ -29,8 +29,11 @@ export function initNavi({ api, openDialog, closeDialog, sourceLink, reviewerVal
 
   function citation(row) {
     const box = document.createElement("article");
-    box.append(text("strong", row.title), text("p", [row.publicationYear, row.journal].filter(Boolean).join(" · ")));
+    box.append(text("strong", row.title));
+    if (row.candidateKey) box.append(titles.render(row, "日本語参考訳（管理画面のみ）"));
+    box.append(text("p", [row.publicationYear, row.journal].filter(Boolean).join(" · ")));
     if (row.source) box.append(sourceLink("原典を開く", row.source));
+    if (row.candidateKey && row.source) box.append(abstractButton(row));
     return box;
   }
 
@@ -61,6 +64,7 @@ export function initNavi({ api, openDialog, closeDialog, sourceLink, reviewerVal
       if (generation !== version) return;
       el("counts").textContent = `全体　掲載待ち ${page.counts.pending}件 ／ 掲載中 ${page.counts.active}件`;
       note.textContent = message || (page.data.length ? "採用済みの論文から、掲載する書誌を選んでください。" : "該当する論文はありません。");
+      titles.load(page.data);
       for (const row of page.data) {
         const entry = citation(row);
         entry.prepend(text("span", row.publicId ? "掲載中" : "掲載待ち", "navi-state"));

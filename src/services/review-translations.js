@@ -1,7 +1,7 @@
 import { glossaryVersion, TranslationProviderError } from "../translation/deepl.js";
 import { fetchArticleAbstract } from "../translation/europe-pmc.js";
+import { sha256 } from "../utils/hash.js";
 
-const textEncoder = new TextEncoder();
 const glossarySettingKey = `deepl-glossary:${glossaryVersion}`;
 
 export class ReviewTranslationError extends Error {
@@ -11,11 +11,6 @@ export class ReviewTranslationError extends Error {
     this.status = status;
     this.code = code;
   }
-}
-
-async function sha256(value) {
-  const digest = await crypto.subtle.digest("SHA-256", textEncoder.encode(value));
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 function isJapanese(value) {
@@ -63,9 +58,9 @@ export function createReviewTranslationService({
   async function glossaryId() {
     const cached = await repository.getTranslationSetting(glossarySettingKey);
     if (cached) return cached;
-    const created = await deepLClient.createGlossary();
-    await repository.putTranslationSetting(glossarySettingKey, created, new Date(now()).toISOString());
-    return created;
+    const resolved = await deepLClient.resolveGlossary();
+    await repository.putTranslationSetting(glossarySettingKey, resolved, new Date(now()).toISOString());
+    return resolved;
   }
 
   return {
@@ -77,8 +72,9 @@ export function createReviewTranslationService({
         }
         const result = [];
         const missing = [];
-        for (const row of rows) {
-          const sourceSha256 = await sha256(row.title);
+        const hashes = await Promise.all(rows.map(row => sha256(row.title)));
+        for (const [index, row] of rows.entries()) {
+          const sourceSha256 = hashes[index];
           if (isJapanese(row.title)) {
             result.push({ candidateKey: row.candidate_key, translatedText: row.title, cached: true, provider: "source" });
           } else if (row.translation_source_sha256 === sourceSha256 && row.translated_text) {
@@ -136,6 +132,9 @@ export function createReviewTranslationService({
 
     async translateAbstract(candidateKey) {
       try {
+        if (deepLClient.configured === false) {
+          throw new ReviewTranslationError("DeepL API key is not configured.", 503, "translation_disabled");
+        }
         const candidate = await repository.getCandidate(candidateKey);
         if (!candidate) throw new ReviewTranslationError("Candidate not found.", 404, "candidate_not_found");
         const abstract = await fetchArticleAbstract(candidate, fetchImpl, {

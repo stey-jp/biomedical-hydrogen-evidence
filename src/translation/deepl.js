@@ -47,13 +47,13 @@ function delay(milliseconds) {
 export function createDeepLClient({ apiKey, fetchImpl = fetch, waitImpl = delay } = {}) {
   const configured = validApiKey(apiKey);
 
-  async function request(path, { method = "GET", body } = {}) {
+  async function request(path, { method = "GET", body, accept = "application/json" } = {}) {
     if (!configured) throw new TranslationProviderError("DeepL API key is not configured.", 503);
     let response;
     try {
       const headers = {
         authorization: `DeepL-Auth-Key ${apiKey.trim()}`,
-        accept: "application/json",
+        accept,
       };
       if (body) headers["content-type"] = "application/json";
       response = await fetchImpl(`${freeApiBase}${path}`, {
@@ -69,7 +69,7 @@ export function createDeepLClient({ apiKey, fetchImpl = fetch, waitImpl = delay 
       throw new TranslationProviderError(`DeepL request failed with status ${response.status}.`, 502);
     }
     try {
-      return await response.json();
+      return accept === "application/json" ? await response.json() : await response.text();
     } catch {
       throw new TranslationProviderError("DeepL returned an invalid response.", 502);
     }
@@ -78,14 +78,28 @@ export function createDeepLClient({ apiKey, fetchImpl = fetch, waitImpl = delay 
   return {
     configured,
 
-    async createGlossary() {
+    async resolveGlossary() {
+      // Separate D1 databases can share a DeepL account. Never overwrite its other glossaries.
+      const { glossaries } = await request("/v2/glossaries");
+      const entries = biomedicalGlossaryEntries.map((entry) => entry.join("\t"));
+      for (const item of glossaries ?? []) {
+        if (!item.ready || !item.glossary_id || item.name !== glossaryVersion ||
+            item.source_lang?.toUpperCase() !== "EN" || item.target_lang?.toUpperCase() !== "JA" ||
+            item.entry_count !== entries.length) continue;
+        const tsv = await request(`/v2/glossaries/${encodeURIComponent(item.glossary_id)}/entries`, {
+          accept: "text/tab-separated-values",
+        });
+        const existing = new Set(tsv.trim().split(/\r?\n/u));
+        if (existing.size === entries.length && entries.every(entry => existing.has(entry))) return item.glossary_id;
+      }
+
       const result = await request("/v2/glossaries", {
         method: "POST",
         body: {
           name: glossaryVersion,
           source_lang: "EN",
           target_lang: "JA",
-          entries: biomedicalGlossaryEntries.map((entry) => entry.join("\t")).join("\n"),
+          entries: entries.join("\n"),
           entries_format: "tsv",
         },
       });
@@ -96,7 +110,7 @@ export function createDeepLClient({ apiKey, fetchImpl = fetch, waitImpl = delay 
         const details = await request(`/v2/glossaries/${encodeURIComponent(result.glossary_id)}`);
         if (details?.ready === true) return result.glossary_id;
       }
-      throw new TranslationProviderError("DeepL glossary is not ready.", 503);
+      throw new TranslationProviderError("DeepL glossary is not ready.", 502);
     },
 
     async translateEnglishToJapanese(texts, { glossaryId } = {}) {

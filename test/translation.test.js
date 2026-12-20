@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   biomedicalGlossaryEntries,
   createDeepLClient,
+  glossaryVersion,
   TranslationProviderError,
 } from "../src/translation/deepl.js";
 import {
@@ -33,6 +34,7 @@ test("DeepL Free client creates and waits for the EN-JA glossary, then translate
   const calls = [];
   const fetchImpl = async (url, init) => {
     calls.push({ url: String(url), init });
+    if (url.endsWith("/v2/glossaries") && init.method === "GET") return Response.json({ glossaries: [] });
     if (url.endsWith("/v2/glossaries") && init.method === "POST") {
       return Response.json({ glossary_id: "glossary-1", ready: false }, { status: 201 });
     }
@@ -52,7 +54,7 @@ test("DeepL Free client creates and waits for the EN-JA glossary, then translate
     waitImpl: async () => {},
   });
 
-  const glossaryId = await client.createGlossary();
+  const glossaryId = await client.resolveGlossary();
   const translated = await client.translateEnglishToJapanese([
     "Molecular hydrogen study",
     "Hydrogen-rich water study",
@@ -63,13 +65,33 @@ test("DeepL Free client creates and waits for the EN-JA glossary, then translate
   assert.deepEqual(translated.map((item) => item.text), ["分子状水素の研究", "水素富化水の研究"]);
   assert.ok(calls.every((call) => call.url.startsWith("https://api-free.deepl.com/")));
   assert.equal(calls[0].init.headers.authorization, "DeepL-Auth-Key test-deepl-api-key-that-is-long-enough");
-  const glossaryBody = JSON.parse(calls[0].init.body);
+  const glossaryBody = JSON.parse(calls[1].init.body);
   assert.equal(glossaryBody.source_lang, "EN");
   assert.equal(glossaryBody.target_lang, "JA");
   assert.match(glossaryBody.entries, /molecular hydrogen\t分子状水素/u);
   assert.equal(glossaryBody.entries.split("\n").length, biomedicalGlossaryEntries.length);
   const translationBody = JSON.parse(calls.at(-1).init.body);
   assert.equal(translationBody.glossary_id, "glossary-1");
+});
+
+test("a fresh database reuses only the matching EN-JA glossary without changing the shared account", async () => {
+  const glossary = {
+    name: glossaryVersion, source_lang: "en", target_lang: "ja", ready: true,
+    entry_count: biomedicalGlossaryEntries.length,
+  };
+  const client = createDeepLClient({
+    apiKey: "test-deepl-api-key-that-is-long-enough",
+    fetchImpl: async (url, init) => {
+      assert.equal(init.method, "GET");
+      if (url.endsWith("/glossaries")) return Response.json({
+        glossaries: ["wrong", "match"].map(glossary_id => ({ ...glossary, glossary_id })),
+      });
+      assert.equal(init.headers.accept, "text/tab-separated-values");
+      if (url.endsWith("/wrong/entries")) return new Response("wrong\t別の訳");
+      return new Response(biomedicalGlossaryEntries.map(pair => pair.join("\t")).reverse().join("\r\n"));
+    },
+  });
+  assert.equal(await client.resolveGlossary(), "match");
 });
 
 test("DeepL errors do not expose provider bodies or source text", async () => {
@@ -631,7 +653,7 @@ test("review translation service reuses title cache and writes only missing titl
   const service = createReviewTranslationService({
     repository,
     deepLClient: {
-      async createGlossary() { throw new Error("cached glossary must be reused"); },
+      async resolveGlossary() { throw new Error("cached glossary must be reused"); },
       async translateEnglishToJapanese(texts, options) {
         translatedInput = { texts, options };
         return [{ text: "分子状水素治療", model: "deepl-default" }];
@@ -744,7 +766,7 @@ test("title translation returns cached rows when DeepL is not configured", async
       async getTranslationSetting() { return null; },
     },
     deepLClient: {
-      async createGlossary() {
+      async resolveGlossary() {
         throw new TranslationProviderError("DeepL API key is not configured.", 503);
       },
     },
