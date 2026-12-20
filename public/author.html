@@ -7,23 +7,39 @@
   <title>著者詳細 · Biomedical Hydrogen Evidence</title>
   <link rel="icon" type="image/png" href="/icons/apple-touch-icon-search.png">
   <link rel="modulepreload" href="/js/dom.js">
+  <link rel="stylesheet" href="/css/bhe.css">
   <link rel="stylesheet" href="/css/app.css">
 </head>
-<body>
-  <header class="site-header">
-    <a class="brand" href="/">Biomedical Hydrogen Evidence</a>
-    <nav class="header-nav" aria-label="メインナビゲーション">
-      <a href="/authors">著者一覧</a>
-      <a href="/">研究を検索</a>
+<body class="site-public">
+<a class="skip-link" href="#main">本文へ移動</a>
+<header class="site-header">
+  <div class="container site-header__inner">
+    <a class="brand" href="/"><svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+      <circle cx="16" cy="22" r="10" fill="#8CCAF7" stroke="#174ECB" stroke-width="3"/>
+      <circle cx="29.5" cy="11" r="6" fill="#D6ECFC" stroke="#174ECB" stroke-width="3"/>
+      <circle cx="12.5" cy="18.5" r="2.6" fill="#fff"/></svg><span class="brand-name">Biomedical Hydrogen Evidence</span></a>
+    <nav class="site-nav" aria-label="サイト内のページ">
+      <a href="/"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#search"/></svg>研究を探す</a>
+      <a href="/authors" aria-current="page"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#users"/></svg>著者データベース</a>
     </nav>
-  </header>
-  <main class="study-main">
-    <p id="author-status" class="eyebrow" role="status" aria-live="polite">著者データを読み込み中…</p>
-    <div id="author-profile"></div>
-  </main>
-  <footer>
-    <p>所属・連絡先は変更される場合があります。各項目の出典も確認してください。</p>
-  </footer>
-  <script type="module" src="/js/author.js"></script>
+    <span class="open-badge">Open evidence</span>
+  </div>
+</header>
+<main id="main" tabindex="-1">
+  <div class="container back-bar">
+    <a href="/authors" class="back-link"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#arrow-left"/></svg><span>著者一覧に戻る</span></a>
+    <span class="back-context"></span>
+  </div>
+  <p class="container eyebrow" id="author-status" role="status">読み込み中…</p>
+  <div id="author-profile"></div>
+</main>
+<footer class="site-footer">
+  <div class="container">
+    <span class="brand-name">Biomedical Hydrogen Evidence</span>
+    <p>研究報告が存在することは、医学的効果が確立していることを意味しません。本サイトは特定の商品・治療を推奨せず、医療助言を提供しません。</p>
+    <p>Code licensed under Apache-2.0　<a href="https://github.com/stey-jp/biomedical-hydrogen-evidence" rel="noreferrer">GitHubでデータ・ルール・変更履歴を確認</a></p>
+  </div>
+</footer>
+<script type="module" src="/js/author.js"></script>
 </body>
 </html>

@@ -8,87 +8,110 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon-search.png">
   <link rel="icon" type="image/png" href="/icons/apple-touch-icon-search.png">
   <link rel="modulepreload" href="/js/dom.js">
+  <link rel="stylesheet" href="/css/bhe.css">
   <link rel="stylesheet" href="/css/app.css">
 </head>
-<body>
-  <header class="site-header">
-    <a class="brand" href="/">Biomedical Hydrogen Evidence</a>
-    <nav class="header-nav" aria-label="メインナビゲーション">
-      <a href="/authors">著者データベース</a>
-      <span class="phase-label">Open evidence</span>
+<body class="site-public">
+<a class="skip-link" href="#main">本文へ移動</a>
+<header class="site-header">
+  <div class="container site-header__inner">
+    <a class="brand" href="/"><svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+      <circle cx="16" cy="22" r="10" fill="#8CCAF7" stroke="#174ECB" stroke-width="3"/>
+      <circle cx="29.5" cy="11" r="6" fill="#D6ECFC" stroke="#174ECB" stroke-width="3"/>
+      <circle cx="12.5" cy="18.5" r="2.6" fill="#fff"/></svg><span class="brand-name">Biomedical Hydrogen Evidence</span></a>
+    <nav class="site-nav" aria-label="サイト内のページ">
+      <a href="/" aria-current="page"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#search"/></svg>研究を探す</a>
+      <a href="/authors"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#users"/></svg>著者データベース</a>
     </nav>
-  </header>
+    <span class="open-badge">Open evidence</span>
+  </div>
+</header>
+<main id="main" tabindex="-1">
 
-  <main>
     <section class="hero" aria-labelledby="page-title">
-      <p class="eyebrow">Open · Structured · Verifiable</p>
-      <h1 id="page-title">分子状水素の生物医学研究を検索</h1>
-      <p class="lede">研究報告と、その構造化データ・原文根拠・検証状態を追跡できるオープンなエビデンス基盤です。</p>
+      <svg class="hero__wave" viewBox="0 0 1440 44" preserveAspectRatio="none" aria-hidden="true"><path d="M0 24C220 6 470 2 720 18s520 30 720 6V44H0z" fill="currentColor"/></svg>
+      <svg class="hero__bubbles" viewBox="0 0 220 180" aria-hidden="true">
+        <circle cx="150" cy="80" r="46" fill="#fff" fill-opacity=".7" stroke="#8CCAF7" stroke-width="3"/>
+        <circle cx="70" cy="128" r="26" fill="#fff" fill-opacity=".7" stroke="#8CCAF7" stroke-width="3"/>
+        <circle cx="196" cy="150" r="14" fill="#fff" fill-opacity=".7" stroke="#B9DDF9" stroke-width="3"/>
+        <circle cx="96" cy="36" r="10" fill="#fff" fill-opacity=".7" stroke="#B9DDF9" stroke-width="3"/>
+        <circle cx="136" cy="64" r="11" fill="#fff"/></svg>
+      <div class="container hero__inner">
+        <p class="eyebrow">Open · Structured · Verifiable</p>
+        <h1 class="hero-title" id="page-title">分子状水素の<span class="em">生物医学研究</span>を検索</h1>
+        <p class="hero-lead">研究報告と、その構造化データ・原文根拠・検証状態を追跡できるオープンなエビデンス基盤です。</p>
 
-      <form id="search-form" class="search-panel" role="search">
-        <label class="search-label" for="query">キーワード</label>
-        <div class="search-row">
-          <input id="query" name="query" type="search" maxlength="200" placeholder="例：水素吸入と認知症" autocomplete="off">
-          <button type="submit">検索</button>
-        </div>
-        <div class="examples" aria-label="検索例">
-          <button type="button" class="example" data-query="水素吸入と認知症">水素吸入と認知症</button>
-          <button type="button" class="example" data-query="水素水のヒトRCT">水素水のヒトRCT</button>
-          <button type="button" class="example" data-query="パーキンソン病と水素">パーキンソン病と水素</button>
-          <button type="button" class="example" data-query="睡眠と水素研究">睡眠と水素研究</button>
-        </div>
-
-        <details class="filters">
-          <summary>条件を絞り込む</summary>
-          <div class="filter-grid">
-            <label>研究対象
-              <select id="species-type" name="speciesType"><option value="">すべて</option></select>
-            </label>
-            <label>研究デザイン
-              <select id="study-design" name="studyDesign"><option value="">すべて</option></select>
-            </label>
-            <label>投与経路
-              <select id="administration-route" name="administrationRoute"><option value="">すべて</option></select>
-            </label>
-            <label>疾患・状態
-              <select id="condition" name="condition"><option value="">すべて</option></select>
-            </label>
-            <label>著者
-              <select id="author" name="authorId"><option value="">すべて</option></select>
-            </label>
-            <label>開始年
-              <input id="year-from" name="yearFrom" type="number" min="1800" max="2200" inputmode="numeric">
-            </label>
-            <label>終了年
-              <input id="year-to" name="yearTo" type="number" min="1800" max="2200" inputmode="numeric">
-            </label>
+        <form class="search-panel" id="search-form" role="search" aria-label="研究の検索">
+          <label class="label" for="query">キーワード</label>
+          <div class="search-row">
+            <div class="input-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#search"/></svg><input class="input" type="search" id="query" name="query" maxlength="200" placeholder="例：水素吸入 睡眠" autocomplete="off" aria-describedby="q-help"></div>
+            <button class="btn btn-primary" type="submit"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#search"/></svg>検索する</button>
           </div>
-          <label class="checkbox-label">
-            <input id="verified-only" name="humanVerifiedOnly" type="checkbox">
-            人が確認済みの研究のみ
-          </label>
-        </details>
-      </form>
-    </section>
+          <p class="help" id="q-help">病名・研究方法・著者名などを、空白で区切って入力できます。</p>
+          <div class="examples">
+            <span class="examples__label" id="ex-label">検索例</span>
+            <ul aria-labelledby="ex-label"><li><button type="button" class="chip-ex example">水素吸入と認知症</button></li><li><button type="button" class="chip-ex example">水素水のヒトRCT</button></li><li><button type="button" class="chip-ex example">パーキンソン病と水素</button></li><li><button type="button" class="chip-ex example">睡眠と水素研究</button></li></ul>
+          </div>
+          <div class="filters">
+            <button type="button" class="filters-toggle" id="filters-toggle" aria-expanded="false" aria-controls="filters-body">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#sliders"/></svg><span>条件を絞り込む</span><span class="count badge badge-verified" id="filters-count" hidden></span><svg class="icon chev" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#chev-down"/></svg>
+            </button>
+            <div class="filters-body" id="filters-body" hidden>
+              <p class="help" id="meta-status" role="status"></p>
+              <div class="filters-grid">
 
-    <aside class="notice" aria-label="重要な注意">
-      <strong>注意：</strong>研究報告が存在することは、医学的効果が確立していることを意味しません。本サイトは特定の商品・治療を推奨せず、医療助言を提供しません。
-    </aside>
+                <fieldset class="field"><legend class="label">研究対象</legend>
+                  <div class="pills" id="species-type"></div></fieldset>
+                <div class="field"><label class="label" for="study-design">研究デザイン</label>
+                  <select class="select" id="study-design" name="studyDesign"><option value="">すべて</option></select></div>
+                <fieldset class="field"><legend class="label">取り入れ方（投与経路）</legend>
+                  <div class="pills" id="administration-route"></div></fieldset>
+                <div class="field"><label class="label" for="condition">疾患・状態</label>
+                  <select class="select" id="condition" name="condition"><option value="">すべて</option></select></div>
+                <div class="field"><label class="label" for="author">著者</label>
+                  <select class="select" id="author" name="authorId"><option value="">すべて</option></select></div>
+                <fieldset class="field"><legend class="label">発行年</legend>
+                  <div class="year-range">
+                    <label class="sr-only" for="year-from">開始年</label><input class="input" id="year-from" name="yearFrom" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="2015">
+                    <span aria-hidden="true">年 〜</span>
+                    <label class="sr-only" for="year-to">終了年</label><input class="input" id="year-to" name="yearTo" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="2026">
+                    <span aria-hidden="true">年</span></div></fieldset>
+                <div class="field span-all">
+                  <label class="check"><input type="checkbox" id="verified-only" name="humanVerifiedOnly" value="true" aria-describedby="verified-help">人が確認済みの研究のみ</label>
+                  <p class="help" id="verified-help">原文の根拠を人が確認した研究だけを表示します。</p></div>
+              </div>
+              <div class="filters-foot">
+                <button type="button" class="btn-text" data-clear="all">条件をすべて解除</button>
+                <button type="submit" class="btn btn-primary"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#search"/></svg>この条件で結果を見る</button>
+              </div>
+            </div>
+            <div class="active-filters" id="active-filters"></div>
+          </div>
+        </form>
 
-    <section class="results-section" aria-labelledby="results-title">
-      <div class="results-heading">
-        <h2 id="results-title">検索結果</h2>
-        <p id="result-status" role="status" aria-live="polite">読み込み中…</p>
+        <div class="note disclaimer"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#info"/></svg><p><strong>注意：</strong>研究報告が存在することは、医学的効果が確立していることを意味しません。本サイトは特定の商品・治療を推奨せず、医療助言を提供しません。</p></div>
       </div>
-      <div id="results" class="result-list"></div>
-      <button id="load-more" class="secondary-button" type="button" hidden>さらに表示</button>
     </section>
-  </main>
 
-  <footer>
-    <p>Biomedical Hydrogen Evidence · Code licensed under Apache-2.0</p>
-    <p><a href="https://github.com/stey-jp/biomedical-hydrogen-evidence">GitHubでデータ・ルール・変更履歴を確認</a></p>
-  </footer>
-  <script type="module" src="/js/search.js"></script>
+    <section class="results-area" aria-labelledby="results-title">
+      <div class="container">
+        <div class="results-head">
+          <h2 class="h-sec accent-line" id="results-title">検索結果</h2>
+          <p class="results-status" id="result-status" role="status" aria-live="polite"></p>
+          <span class="small">発行年が新しい順</span>
+        </div>
+        <div class="result-list" id="results"></div>
+        <button type="button" class="btn btn-secondary" id="load-more" hidden>さらに表示</button>
+      </div>
+    </section>
+</main>
+<footer class="site-footer">
+  <div class="container">
+    <span class="brand-name">Biomedical Hydrogen Evidence</span>
+    <p>研究報告が存在することは、医学的効果が確立していることを意味しません。本サイトは特定の商品・治療を推奨せず、医療助言を提供しません。</p>
+    <p>Code licensed under Apache-2.0　<a href="https://github.com/stey-jp/biomedical-hydrogen-evidence" rel="noreferrer">GitHubでデータ・ルール・変更履歴を確認</a></p>
+  </div>
+</footer>
+<script type="module" src="/js/search.js"></script>
 </body>
 </html>

@@ -1,3 +1,5 @@
+import { detailNavigation } from "./navigation.js";
+import { focusOn, stateBox, action } from "./ui.js";
 import { element, safeHttpUrl, facts as formatFacts, section } from "./dom.js";
 
 const container = document.querySelector("#author-profile");
@@ -41,13 +43,13 @@ function contactValue(contact) {
 }
 
 function renderAuthor(author) {
-  const fragment = document.createDocumentFragment();
-  const badges = element("div", { className: "badge-row" });
-  badges.append(element("span", { className: "badge", text: `収録研究 ${author.studies.length}件` }));
-  if (author.orcid) badges.append(element("span", { className: "badge", text: `ORCID ${author.orcid}` }));
+  const fragment = element("div", { className: "container" });
+  const badges = element("div", { className: "tags" });
+  badges.append(element("span", { className: "tag", text: `収録研究 ${author.studies.length}件` }));
+  if (author.orcid) badges.append(element("span", { className: "tag", text: `ORCID ${author.orcid}` }));
   fragment.append(badges, element("h1", { className: "study-title", text: author.name }));
   if (author.nativeName && author.nativeName !== author.name) {
-    fragment.append(element("p", { className: "lede", text: author.nativeName }));
+    fragment.append(element("p", { className: "lead", text: author.nativeName }));
   }
 
   const overview = section("著者情報");
@@ -109,7 +111,7 @@ function renderAuthor(author) {
     studies.append(element("p", { className: "empty-state", text: "公開中の収録研究はありません。" }));
   } else {
     author.studies.forEach((study) => {
-      const card = element("article", { className: "result-card" });
+      const card = element("article", { className: "mini-study" });
       const heading = element("h3");
       heading.append(link(study.title, `/study?id=${encodeURIComponent(study.publicId)}`));
       card.append(heading, element("p", {
@@ -120,7 +122,13 @@ function renderAuthor(author) {
     });
   }
   fragment.append(studies);
+  const layout = element("div", { className: "author-layout" });
+  const profile = element("div");
+  profile.append(overview, affiliations, contacts);
+  layout.append(profile, studies);
+  fragment.append(layout);
   container.replaceChildren(fragment);
+  focusOn(fragment.querySelector("h1"), false);
 }
 
 async function loadAuthor() {
@@ -134,9 +142,10 @@ async function loadAuthor() {
   statusElement.textContent = "著者プロフィール";
 }
 
+detailNavigation();
 try {
   await loadAuthor();
 } catch (error) {
   statusElement.textContent = "読み込みエラー";
-  container.replaceChildren(element("p", { className: "error-message", text: error.message }));
+  container.replaceChildren(stateBox("著者を取得できませんでした", error.message, "cloud-off", [action("再試行する", () => location.reload())], true));
 }
