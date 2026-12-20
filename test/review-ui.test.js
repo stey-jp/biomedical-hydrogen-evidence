@@ -52,3 +52,19 @@ test("review and publication rows share an in-flight request, never reusing it f
   assert.deepEqual(requests, [["test", "second"], ["test"]]);
   assert.deepEqual([row, copy, changed].map(item => item.translatedTitle), ["参考訳1", "参考訳1", "参考訳2"]);
 });
+
+test("publication signing keeps the original revision unless the signer changes", async () => {
+  const { approvalPreview } = await import("../public/js/navi.js");
+  const preview = { input: { candidateKey: "synthetic", reviewer: "first" }, hash: "old", data: { title: "test only" } };
+  assert.equal(await approvalPreview(preview, "first", assert.fail), preview);
+  for (const changed of [false, true]) {
+    const result = await approvalPreview(preview, "second", async (path, input) => {
+      assert.equal(path, "preview");
+      assert.deepEqual(input, { candidateKey: "synthetic", reviewer: "second" });
+      return { hash: "new", data: { title: changed ? "test only revision" : "test only" } };
+    });
+    assert.equal(result.hash, "new");
+    assert.equal(result.changed, changed);
+  }
+  assert.equal(preview.input.reviewer, "first");
+});

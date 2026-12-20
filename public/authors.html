@@ -7,39 +7,58 @@
   <title>著者データベース · Biomedical Hydrogen Evidence</title>
   <link rel="icon" type="image/png" href="/icons/apple-touch-icon-search.png">
   <link rel="modulepreload" href="/js/dom.js">
+  <link rel="stylesheet" href="/css/bhe.css">
   <link rel="stylesheet" href="/css/app.css">
 </head>
-<body>
-  <header class="site-header">
-    <a class="brand" href="/">Biomedical Hydrogen Evidence</a>
-    <a href="/">研究を検索</a>
-  </header>
-  <main class="directory-main">
-    <section class="directory-intro" aria-labelledby="page-title">
-      <p class="eyebrow">Author directory</p>
-      <h1 id="page-title">著者データベース</h1>
-      <p class="lede">収録研究の著者を、所属・ORCID・公開された職務上の連絡先とともに確認できます。同姓同名は著者IDで区別します。</p>
-    </section>
+<body class="site-public">
+<a class="skip-link" href="#main">本文へ移動</a>
+<header class="site-header">
+  <div class="container site-header__inner">
+    <a class="brand" href="/"><svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+      <circle cx="16" cy="22" r="10" fill="#8CCAF7" stroke="#174ECB" stroke-width="3"/>
+      <circle cx="29.5" cy="11" r="6" fill="#D6ECFC" stroke="#174ECB" stroke-width="3"/>
+      <circle cx="12.5" cy="18.5" r="2.6" fill="#fff"/></svg><span class="brand-name">Biomedical Hydrogen Evidence</span></a>
+    <nav class="site-nav" aria-label="サイト内のページ">
+      <a href="/"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#search"/></svg>研究を探す</a>
+      <a href="/authors" aria-current="page"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#users"/></svg>著者データベース</a>
+    </nav>
+    <span class="open-badge">Open evidence</span>
+  </div>
+</header>
+<main id="main" tabindex="-1">
 
-    <form id="author-search-form" class="search-panel directory-search" role="search">
-      <label class="search-label" for="author-query">著者名・ORCID</label>
-      <div class="search-row">
-        <input id="author-query" name="query" type="search" maxlength="120" placeholder="例：著者名またはORCID" autocomplete="off">
-        <button type="submit">検索</button>
+    <section class="hero directory" aria-labelledby="page-title">
+      <svg class="hero__wave" viewBox="0 0 1440 44" preserveAspectRatio="none" aria-hidden="true"><path d="M0 24C220 6 470 2 720 18s520 30 720 6V44H0z" fill="currentColor"/></svg>
+      <div class="container hero__inner">
+        <p class="eyebrow">Author directory</p>
+        <h1 class="hero-title" id="page-title"><span class="em">著者</span>データベース</h1>
+        <p class="hero-lead">収録研究の著者を、所属・ORCID・公開された職務上の連絡先とともに確認できます。同姓同名は著者IDで区別します。</p>
+        <form class="search-panel" id="author-search-form" role="search" aria-label="著者の検索" novalidate>
+          <label class="label" for="author-query">著者名・ORCID</label>
+          <div class="search-row">
+            <div class="input-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#search"/></svg><input class="input" type="search" id="author-query" name="query" maxlength="120" placeholder="著者名または ORCID" autocomplete="off"></div>
+            <button class="btn btn-primary" type="submit"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#search"/></svg>著者を検索する</button>
+          </div>
+        </form>
       </div>
-    </form>
-
-    <section aria-labelledby="authors-title">
-      <div class="results-heading">
-        <h2 id="authors-title">著者一覧</h2>
-        <p id="author-status" role="status" aria-live="polite">読み込み中…</p>
-      </div>
-      <div id="authors" class="result-list"></div>
     </section>
-  </main>
-  <footer>
-    <p>連絡先は、出典を確認できる公開された職務上の情報のみ掲載します。</p>
-  </footer>
-  <script type="module" src="/js/authors.js"></script>
+    <section class="results-area" aria-labelledby="results-title">
+      <div class="container">
+        <div class="results-head"><h2 class="h-sec accent-line" id="results-title">著者一覧</h2>
+          <p id="author-status" class="results-status" role="status" aria-live="polite"></p>
+        </div>
+        <div class="result-list" id="authors"></div>
+        <p class="help">連絡先は、出典を確認できる公開された職務上の情報のみ掲載します。</p>
+      </div>
+    </section>
+</main>
+<footer class="site-footer">
+  <div class="container">
+    <span class="brand-name">Biomedical Hydrogen Evidence</span>
+    <p>研究報告が存在することは、医学的効果が確立していることを意味しません。本サイトは特定の商品・治療を推奨せず、医療助言を提供しません。</p>
+    <p>Code licensed under Apache-2.0　<a href="https://github.com/stey-jp/biomedical-hydrogen-evidence" rel="noreferrer">GitHubでデータ・ルール・変更履歴を確認</a></p>
+  </div>
+</footer>
+<script type="module" src="/js/authors.js"></script>
 </body>
 </html>

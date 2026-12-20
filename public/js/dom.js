@@ -1,12 +1,19 @@
 const LABELS = {
-  human: "Human",
-  animal: "Animal",
-  in_vitro: "In-vitro",
-  review: "Review",
-  other: "Other",
+  human: "人",
+  animal: "動物",
+  in_vitro: "細胞",
+  review: "総説",
+  other: "その他",
   inhalation: "水素吸入",
+  case_report: "症例報告",
+  observational: "観察研究",
+  bath: "水素風呂",
+  saline: "水素を含む生理食塩水",
+  injection: "注射",
+  topical: "外用",
+  dialysis: "透析",
   hydrogen_rich_water: "水素水",
-  randomized_controlled_trial: "RCT",
+  randomized_controlled_trial: "ランダム化比較試験",
   human_verified: "人が確認済み",
   machine_checked: "モデル間一致を確認",
   needs_human_review: "人による確認が必要",
@@ -18,7 +25,7 @@ const LABELS = {
 export function label(value) {
   if (value === null || value === undefined || value === "") return "未収録";
   if (typeof value === "boolean") return value ? "はい" : "いいえ";
-  return LABELS[value] ?? String(value).replaceAll("_", " ");
+  return Object.hasOwn(LABELS, value) ? LABELS[value] : String(value).replaceAll("_", " ");
 }
 
 export function element(tag, { className, text } = {}) {
@@ -43,14 +50,16 @@ export function facts(items, format = label) {
     const detail = element("dd");
     if (description instanceof Node) detail.append(description);
     else detail.textContent = format(description);
-    list.append(element("dt", { text: term }), detail);
+    const row = element("div");
+    row.append(element("dt", { text: term }), detail);
+    list.append(row);
   });
   return list;
 }
 
 export function section(title) {
-  const node = element("section", { className: "study-section" });
-  node.append(element("h2", { text: title }));
+  const node = element("section", { className: "study-section sec" });
+  node.append(element("h2", { className: "h-sec accent-line", text: title }));
   return node;
 }
 

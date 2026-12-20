@@ -1,4 +1,5 @@
-import { safeHttpUrl as safeUrl } from "./dom.js";
+import { action, focusOn, icon, stateBox } from "./ui.js";
+import { facts, safeHttpUrl as safeUrl } from "./dom.js";
 import { createTitleTranslations } from "./review-titles.js";
 import { initNavi } from "./navi.js";
 
@@ -20,6 +21,8 @@ const state = {
 };
 
 const elements = Object.fromEntries([
+  "admin-nav", "judge", "last-verdict", "current-verdict", "queue-filter", "apply-options", "review-open",
+  "token-error", "pw-toggle", "environment", "review-heading", "login-heading", "navi",
   "options-button", "options-dialog", "close-options", "login-panel", "login-form", "admin-token", "login-error",
   "review-app", "review-status", "screening-hint", "reviewer", "reviewer-history", "logout", "export-csv", "show-bookmarks", "bookmark-count", "progress-text",
   "progress-detail", "progress", "candidate", "previous", "skip", "queue-status",
@@ -106,35 +109,35 @@ let toastVisibilityTimer;
 
 function showToast(message, tone = "default") {
   window.clearTimeout(toastVisibilityTimer);
-  const wasHidden = elements.toast.hidden;
   elements.toast.textContent = message;
   elements.toast.dataset.tone = tone;
   elements.toast.hidden = false;
-  if (wasHidden) {
-    elements.toast.getBoundingClientRect();
-  }
-  elements.toast.classList.add("is-visible");
-  toastVisibilityTimer = window.setTimeout(() => {
-    elements.toast.classList.remove("is-visible");
-    toastVisibilityTimer = window.setTimeout(() => {
-      if (!elements.toast.classList.contains("is-visible")) elements.toast.hidden = true;
-    }, 240);
-  }, 2600);
+  toastVisibilityTimer = window.setTimeout(() => { elements.toast.hidden = true; }, 3000);
 }
 
+elements.environment.hidden = location.hostname !== "biomedical-hydrogen-evidence-staging.stey-jp.workers.dev";
+
 function showLogin(message = "") {
+  document.body.classList.add("is-login");
+  document.title = "ログイン · Candidate Review";
+  elements.navi.hidden = elements["admin-nav"].hidden = true;
   elements["review-app"].hidden = true;
   elements["options-button"].hidden = true;
   if (elements["options-dialog"].open) closeDialog(elements["options-dialog"]);
   elements["login-panel"].hidden = false;
   elements["login-error"].textContent = message;
   elements["login-error"].hidden = !message;
+  focusOn(elements[message ? "login-error" : "login-heading"], false);
 }
 
 function showApp() {
+  document.body.classList.remove("is-login");
+  document.title = "候補レビュー · Candidate Review";
+  elements["admin-nav"].hidden = false;
   elements["login-panel"].hidden = true;
   elements["review-app"].hidden = false;
   elements["options-button"].hidden = false;
+  focusOn(elements["review-heading"], false);
 }
 
 function text(tag, value, className) {
@@ -144,7 +147,10 @@ function text(tag, value, className) {
   return node;
 }
 
-const dialogCloseStates = new WeakMap();
+new ResizeObserver(() => {
+  const fixed = getComputedStyle(elements.judge).position === "fixed";
+  document.documentElement.style.setProperty("--judge-h", (fixed ? elements.judge.offsetHeight : 0) + "px");
+}).observe(elements.judge);
 
 function updateModalScrollLock() {
   const locked = Boolean(document.querySelector("dialog[open]"));
@@ -153,42 +159,37 @@ function updateModalScrollLock() {
 }
 
 function openDialog(dialog) {
+  if (dialog.open) return;
+  const active = document.querySelector("dialog[open]");
+  if (active) closeDialog(active);
+  if (active?.open) return;
   dialog.returnValue = "";
-  dialog.classList.remove("is-closing", "is-visible");
   dialog.showModal();
   updateModalScrollLock();
-  dialog.getBoundingClientRect();
-  dialog.classList.add("is-visible");
-  const focusTarget = dialog.querySelector(".dialog-card");
-  if (focusTarget) {
-    focusTarget.tabIndex = -1;
-    focusTarget.focus({ preventScroll: true });
-  }
+  const card = dialog.querySelector(".dialog-card");
+  card.scrollTop = 0;
+  focusOn(card, false);
 }
 
 function closeDialog(dialog, returnValue = "cancel") {
-  if (!dialog.open) return Promise.resolve();
-  const activeClose = dialogCloseStates.get(dialog);
-  if (activeClose) return activeClose;
-  dialog.classList.remove("is-visible");
-  dialog.classList.add("is-closing");
-  const pendingClose = new Promise((resolve) => {
-    window.setTimeout(() => {
-      dialogCloseStates.delete(dialog);
-      if (dialog.open) dialog.close(returnValue);
-      dialog.classList.remove("is-closing");
-      updateModalScrollLock();
-      resolve();
-    }, 240);
-  });
-  dialogCloseStates.set(dialog, pendingClose);
-  return pendingClose;
+  if (dialog.getAttribute("aria-busy") === "true") return;
+  if (dialog.open) dialog.close(returnValue);
+  updateModalScrollLock();
+}
+
+function requireReviewer() {
+  if (reviewerValue()) return true;
+  openDialog(elements["options-dialog"]);
+  elements.reviewer.focus();
+  elements.reviewer.setCustomValidity("先に担当者名を入力してください。");
+  elements.reviewer.reportValidity();
+  return false;
 }
 
 function sourceLink(label, url) {
   const anchor = document.createElement("a");
-  anchor.className = "source-link";
-  anchor.textContent = label;
+  anchor.className = "btn-text";
+  anchor.append(label, icon("external"));
   anchor.href = url;
   anchor.target = "_blank";
   anchor.rel = "noopener noreferrer";
@@ -268,40 +269,30 @@ function updateCandidateControls(candidate) {
   elements.previous.disabled = navigationDisabled;
   elements.skip.disabled = navigationDisabled;
   disableDecisions(state.transitioning || !candidate);
-  elements["needs-review"].textContent = candidate?.reviewStatus === "needs_review" ? "保留済み" : "保留";
-  if (candidate?.reviewStatus === "needs_review") elements["needs-review"].disabled = true;
-  if (candidate?.reviewStatus === "include") elements.include.disabled = true;
+  const status = candidate?.reviewStatus;
+  for (const button of document.querySelectorAll(".decision")) {
+    const active = button.id.replace("-", "_") === status;
+    button.setAttribute("aria-pressed", String(active));
+    if (active && ["include", "needs_review"].includes(status)) button.disabled = true;
+  }
+  elements["current-verdict"].textContent = reviewStatusLabels[status] ?? "";
+  elements["queue-filter"].textContent = ["review-status", "screening-hint"]
+    .map(id => elements[id].selectedOptions[0]?.text).join(" ／ ");
+  const last = state.lastSaved;
+  elements["revise-last"].hidden = !last;
+  elements["revise-last"].disabled = state.transitioning;
+  elements["last-verdict"].textContent = last
+    ? `直前　${last.candidate.candidateKey} を「${reviewStatusLabels[last.decision]}」` : "直前の判定はありません";
 }
 
-async function animateCandidate(phase, decision) {
-  const className = `is-sorting-${phase}`;
-  elements.candidate.dataset.sortDecision = decision;
-  elements.candidate.classList.remove("is-sorting-in", "is-sorting-out");
-  elements.candidate.getBoundingClientRect();
-  elements.candidate.classList.add(className);
-  await new Promise((resolve) => {
-    let completed = false;
-    const finish = () => {
-      if (completed) return;
-      completed = true;
-      window.clearTimeout(fallbackTimer);
-      elements.candidate.removeEventListener("animationend", finish);
-      resolve();
-    };
-    const fallbackTimer = window.setTimeout(finish, 360);
-    elements.candidate.addEventListener("animationend", finish, { once: true });
-  });
-  elements.candidate.classList.remove(className);
-  if (phase === "in") delete elements.candidate.dataset.sortDecision;
-}
-
-async function transitionCurrentCandidate(transition, updateQueue, loadWhenEmpty = false) {
-  await animateCandidate("out", transition);
+async function transitionCurrentCandidate(updateQueue, loadWhenEmpty = false) {
   await updateQueue();
   if (state.queue.length) renderCandidate();
   else if (loadWhenEmpty) await loadQueue();
-  window.scrollTo({ top: 0, behavior: "auto" });
-  if (currentCandidate()) await animateCandidate("in", transition);
+  if (!elements["review-app"].hidden && !document.querySelector("dialog[open]")) {
+    focusOn(elements.candidate.querySelector("h2") ?? elements.candidate, false);
+    window.scrollTo(0, 0);
+  }
 }
 
 async function moveCandidate(direction) {
@@ -309,7 +300,7 @@ async function moveCandidate(direction) {
   state.transitioning = true;
   updateCandidateControls(currentCandidate());
   try {
-    await transitionCurrentCandidate(direction, () => {
+    await transitionCurrentCandidate(() => {
       if (direction === "previous") state.queue.unshift(state.queue.pop());
       else state.queue.push(state.queue.shift());
     });
@@ -322,10 +313,7 @@ async function moveCandidate(direction) {
 const titles = createTitleTranslations(api, text);
 
 function abstractButton(candidate) {
-  const button = text("button", "要旨対訳", "source-link abstract-button");
-  button.type = "button";
-  button.onclick = () => openAbstract(candidate);
-  return button;
+  return action("要旨対訳を見る", () => openAbstract(candidate), "btn-text abstract-button", "translate");
 }
 
 function renderCandidate() {
@@ -339,54 +327,46 @@ function renderCandidate() {
     return;
   }
 
-  const fragment = document.createDocumentFragment();
-  const candidateState = reviewStatusLabels[candidate.reviewStatus] ?? candidate.reviewStatus;
-  fragment.append(text("p", `${candidateState} · ${candidate.screeningHint.replaceAll("_", " ")}`, "candidate-number"));
-  fragment.append(text("p", "英語原文", "translation-label"));
-  const heading = text("h2", candidate.title);
-  heading.lang = candidate.language ?? "en";
-  fragment.append(heading);
-  fragment.append(titles.render(candidate));
-  const metadata = [
-    candidate.publicationYear,
-    candidate.journal,
-    candidate.journal ? journalMetricLabel(candidate) : null,
-  ].filter(Boolean).join(" · ");
-  const metadataText = text("p", metadata || "書誌metadata未収録", "metadata");
-  const metricDescription = journalMetricDescription(candidate);
-  if (metricDescription) metadataText.title = metricDescription;
-  fragment.append(metadataText);
-  if (candidate.authors.length) fragment.append(text("p", candidate.authors.join(" · "), "authors"));
-  fragment.append(text("p", candidate.candidateKey, "candidate-key"));
-
-  if (candidate.screeningReasons.length) {
-    const hints = document.createElement("ul");
-    hints.className = "hint-list";
-    candidate.screeningReasons.forEach((reason) => hints.append(text("li", reason)));
-    fragment.append(hints);
+  const head = text("div", "", "cand-head");
+  const saved = isBookmarked(candidate.candidateKey);
+  const bookmark = action(saved ? "保存済み" : "ブックマーク", () => toggleBookmark(candidate), "bm", saved ? "bookmark-fill" : "bookmark");
+  bookmark.setAttribute("aria-pressed", String(saved));
+  head.append(text("span", reviewStatusLabels[candidate.reviewStatus], "badge badge-judge"),
+    text("span", candidate.candidateKey, "small muted"), bookmark);
+  const heading = text("h2", candidate.title, "cand-title en");
+  heading.lang = candidate.language || "en";
+  const meta = facts([
+    ["発行年", candidate.publicationYear], ["掲載誌", candidate.journal], ["著者", candidate.authors.join("、")],
+    ["識別子", [candidate.pmid && "PMID " + candidate.pmid, candidate.doi, candidate.pmcid].filter(Boolean).join(" ／ ")],
+    ["引用指標", journalMetricLabel(candidate).replace(/^引用指標 /u, "")],
+    ["判定の参考", candidate.screeningReasons.join(" ／ ")],
+  ].filter(([, value]) => value), String);
+  meta.classList.add("facts-stack");
+  meta.title = journalMetricDescription(candidate);
+  const links = text("div", "", "actions");
+  const original = bookmarkSourceUrl(candidate);
+  if (original) {
+    const link = sourceLink("原資料を開く（別タブ）", original);
+    link.className = "btn btn-secondary btn-sm";
+    links.append(link);
   }
-
-  const links = document.createElement("div");
-  links.className = "link-grid";
-  if (candidate.doi) links.append(sourceLink("DOI", `https://doi.org/${encodeURIComponent(candidate.doi)}`));
-  if (candidate.pmid) links.append(sourceLink("PubMed", `https://pubmed.ncbi.nlm.nih.gov/${encodeURIComponent(candidate.pmid)}/`));
-  if (candidate.pmcid) links.append(sourceLink("PMC", `https://pmc.ncbi.nlm.nih.gov/articles/${encodeURIComponent(candidate.pmcid)}/`));
-  const sourceUrl = safeUrl(candidate.sourceUrl);
-  if (sourceUrl) links.append(sourceLink("原資料", sourceUrl));
-  if (links.childElementCount) fragment.append(links);
-  const actions = document.createElement("div");
-  actions.className = "candidate-actions";
-  const bookmarked = isBookmarked(candidate.candidateKey);
-  const bookmarkButton = text("button", bookmarked ? "保存済み" : "ブックマーク", "source-link bookmark-button");
-  bookmarkButton.type = "button";
-  bookmarkButton.setAttribute("aria-pressed", String(bookmarked));
-  bookmarkButton.addEventListener("click", () => toggleBookmark(candidate));
-  actions.append(bookmarkButton);
   if (candidate.pmid || candidate.pmcid || candidate.doi) {
-    actions.append(abstractButton(candidate));
+    const abstract = abstractButton(candidate);
+    abstract.className = "btn btn-secondary btn-sm abstract-button";
+    links.append(abstract);
   }
-  fragment.append(actions);
-  elements.candidate.replaceChildren(fragment);
+  const sources = [
+    ["DOI", candidate.doi, "https://doi.org/"],
+    ["PubMed", candidate.pmid, "https://pubmed.ncbi.nlm.nih.gov/"],
+    ["PMC", candidate.pmcid, "https://pmc.ncbi.nlm.nih.gov/articles/"],
+  ];
+  for (const [label, id, base] of sources) {
+    if (!id) continue;
+    const url = base + encodeURIComponent(id) + (label === "DOI" ? "" : "/");
+    if (url !== original) links.append(sourceLink(label, url));
+  }
+  elements.candidate.replaceChildren(head, text("p", "英語原題", "k-label"), heading,
+    titles.render(candidate, "日本語参考訳（管理画面のみ）"), meta, links);
 
   elements["queue-status"].textContent = `端末に${state.queue.length}件読込済み`;
   updateCandidateControls(candidate);
@@ -397,7 +377,8 @@ function renderProgress() {
   const completed = state.progress.total - state.progress.pending;
   elements.progress.max = Math.max(state.progress.total, 1);
   elements.progress.value = completed;
-  elements["progress-text"].textContent = `${completed} / ${state.progress.total} 完了 · 残り${state.progress.pending}`;
+  elements["progress-text"].replaceChildren(text("b", completed),
+    ` ／ ${state.progress.total} 件を判定　残り ${state.progress.pending} 件`);
   elements["progress-detail"].textContent = `採用${state.progress.include} · 対象外${state.progress.exclude} · 保留${state.progress.needs_review} · 重複${state.progress.duplicate}`;
 }
 
@@ -451,6 +432,7 @@ async function showBookmarkedCandidate(candidate) {
   const viewed = existing ?? { ...candidate };
   state.queue = [viewed, ...state.queue.filter((item) => item.candidateKey !== candidate.candidateKey)];
   await closeDialog(elements["bookmark-dialog"]);
+  elements["review-open"].click();
   renderCandidate();
   window.scrollTo({ top: 0, behavior: "auto" });
 }
@@ -519,7 +501,7 @@ function bookmarkItem(candidate) {
   actions.className = "bookmark-item-actions";
   const sourceUrl = bookmarkSourceUrl(candidate);
   if (sourceUrl) actions.append(sourceLink("原資料を開く", sourceUrl));
-  const show = text("button", "レビュー画面", "secondary");
+  const show = text("button", "レビュー画面", "btn btn-secondary btn-sm");
   show.type = "button";
   show.addEventListener("click", () => showBookmarkedCandidate(candidate));
   actions.append(show);
@@ -537,7 +519,7 @@ function renderBookmarks() {
   updateBookmarkSelection();
   const candidates = [...state.bookmarks.values()];
   if (!candidates.length) {
-    elements["bookmark-results"].replaceChildren(text("p", "このReviewerのブックマークはありません。", "abstract-status"));
+    elements["bookmark-results"].replaceChildren(text("p", "この担当者のブックマークはありません。", "abstract-status"));
     return;
   }
   elements["bookmark-results"].replaceChildren(...candidates.map(bookmarkItem));
@@ -569,11 +551,7 @@ async function ensureBookmarks(reviewer) {
 
 async function toggleBookmark(candidate, bookmarked) {
   const reviewer = reviewerValue();
-  if (!reviewer) {
-    showToast("先にReviewerを入力してください");
-    elements.reviewer.focus();
-    return;
-  }
+  if (!requireReviewer()) return;
   try {
     await ensureBookmarks(reviewer);
     const next = typeof bookmarked === "boolean" ? bookmarked : !isBookmarked(candidate.candidateKey);
@@ -599,6 +577,7 @@ async function toggleBookmark(candidate, bookmarked) {
     updateBookmarkCount();
     renderCandidate();
     if (elements["bookmark-dialog"].open) renderBookmarks();
+    else if (candidate === currentCandidate()) focusOn(elements.candidate.querySelector(".bm"), false);
     showToast(next ? "ブックマークしました。日本語訳を準備します" : "ブックマークを解除しました");
   } catch (error) {
     showToast(error.message);
@@ -684,7 +663,7 @@ function renderColloquialResult(result) {
     output.rows = 9;
     output.readOnly = true;
     output.value = formatColloquialItem(item);
-    const copy = text("button", "この口語訳をコピー", "secondary");
+    const copy = text("button", "この口語訳をコピー", "btn btn-secondary btn-sm");
     copy.type = "button";
     copy.addEventListener("click", () => copyText(output.value, "口語訳をコピーしました"));
     card.append(output, copy);
@@ -757,88 +736,88 @@ async function generateColloquialTranslations() {
   }
 }
 
-function renderAbstract(abstract) {
-  const fragment = document.createDocumentFragment();
-  const meta = document.createElement("dl");
-  meta.className = "abstract-meta";
-  meta.append(text("dt", "抄録取得元"));
-  const source = text("dd", abstract.source || "未収録");
-  const sourceUrl = safeUrl(abstract.sourceUrl);
-  if (sourceUrl) {
-    const link = sourceLink("開く", sourceUrl);
-    link.className = "abstract-meta-link";
-    source.append(" ", link);
+function renderAbstract(root, abstract) {
+  const head = text("div", "", "abs__head");
+  const modes = text("div", "", "seg");
+  function toggle(original) {
+    root.classList.toggle("is-en-only", original);
+    modes.children[0].setAttribute("aria-pressed", String(!original));
+    modes.children[1].setAttribute("aria-pressed", String(original));
   }
-  meta.append(source);
-  meta.append(text("dt", "掲載誌"), text("dd", abstract.journal || "未収録"));
-  meta.append(text("dt", "引用指標"));
-  const metric = text("dd", journalMetricLabel(abstract, "未収録").replace(/^引用指標\s*/u, ""));
-  const metricDescription = journalMetricDescription(abstract);
-  if (metricDescription) metric.title = metricDescription;
-  const metricUrl = safeUrl(abstract.journalMetric?.sourceUrl);
-  if (metricUrl) {
-    const link = sourceLink("出典", metricUrl);
-    link.className = "abstract-meta-link";
-    metric.append(" ", link);
+  modes.append(action("対訳で表示", () => toggle(false), ""), action("原文のみ", () => toggle(true), ""));
+  toggle(false);
+  head.append(text("h2", "要旨対訳"), modes);
+  const meta = facts([["原文", abstract.source], ["参考訳", "DeepL・管理画面のみ"],
+    ["掲載誌", abstract.journal], ["引用指標", journalMetricLabel(abstract, "未収録").replace(/^引用指標 /u, "")]]);
+  meta.classList.add("facts-stack", "abs__meta");
+  meta.title = journalMetricDescription(abstract);
+  const sources = text("div", "", "tool-links");
+  for (const [name, url] of [["原文を開く", abstract.sourceUrl], ["引用指標の出典", abstract.journalMetric?.sourceUrl]]) {
+    if (safeUrl(url)) sources.append(sourceLink(name, url));
   }
-  meta.append(metric);
-  fragment.append(meta);
+  const pairs = text("div", "", "pairs");
   abstract.sentences.forEach((sentence, index) => {
-    const pair = document.createElement("section");
-    pair.className = "abstract-pair";
-    const source = document.createElement("div");
-    source.className = "abstract-side";
-    source.append(text("span", `原文 ${index + 1}`, "translation-label"));
-    const sourceText = text("p", sentence.source);
-    sourceText.lang = "en";
-    source.append(sourceText);
-    const japanese = document.createElement("div");
-    japanese.className = "abstract-side abstract-ja";
-    japanese.append(text("span", `日本語参考訳 ${index + 1}`, "translation-label"));
-    const translatedText = text("p", sentence.translation);
-    translatedText.lang = "ja";
-    japanese.append(translatedText);
-    pair.append(source, japanese);
-    fragment.append(pair);
+    const pair = text("div", "", "pair");
+    for (const [lang, label, content] of [["en", "原文", sentence.source], ["ja", "参考訳", sentence.translation]]) {
+      const side = text("div", "", "pair__" + lang);
+      const paragraph = text("p", content);
+      paragraph.lang = lang;
+      side.append(text("span", label + (index + 1), "k-label"), paragraph);
+      pair.append(side);
+    }
+    pairs.append(pair);
   });
-  fragment.append(text("p", "要旨はこの画面で一時表示するだけで、D1には保存しません。原資料の著作権・ライセンスを確認してください。", "abstract-notice"));
-  elements["abstract-content"].replaceChildren(fragment);
+  root.replaceChildren(head, meta, sources, pairs, text("p", "要旨はこの画面で一時表示するだけで、D1には保存しません。原資料の著作権・ライセンスを確認してください。", "help"));
 }
 
-let abstractRequest;
-elements["abstract-dialog"].addEventListener("close", () => {
-  abstractRequest?.abort();
-  elements["abstract-content"].replaceChildren();
-});
+const requests = new WeakMap();
+function clearAbstract(root) {
+  requests.get(root)?.abort();
+  root.replaceChildren();
+}
 
-async function openAbstract(candidate) {
-  abstractRequest?.abort();
-  const request = abstractRequest = new AbortController();
-  openDialog(elements["abstract-dialog"]);
+async function displayAbstract(candidate, root, requested = false) {
+  clearAbstract(root);
   const cached = state.abstracts.get(candidate.candidateKey);
-  if (cached) {
-    renderAbstract(cached);
+  if (cached) return renderAbstract(root, cached);
+  const retry = () => displayAbstract(candidate, root, true);
+  if (!requested) {
+    root.append(text("h2", "要旨対訳"), text("p", "必要なときだけ原文を取得し、管理画面用の参考訳を作成します。", "help"),
+      action("要旨対訳を見る", retry, "btn-text", "translate"));
     return;
   }
-  elements["abstract-content"].replaceChildren(text("p", "要旨を取得して翻訳しています…", "abstract-status"));
+  const request = new AbortController();
+  requests.set(root, request);
+  root.replaceChildren(stateBox("要旨を取得して翻訳しています…", "ほかの項目は続けて入力できます。", "clock"));
   try {
-    const result = await api("/api/review/v1/translations/abstract", {
-      method: "POST",
-      body: JSON.stringify({ candidateKey: candidate.candidateKey }),
-      signal: request.signal,
+    const { data } = await api("/api/review/v1/translations/abstract", {
+      method: "POST", body: JSON.stringify({ candidateKey: candidate.candidateKey }), signal: request.signal,
     });
     if (request.signal.aborted) return;
-    state.abstracts.set(candidate.candidateKey, result.data);
-    renderAbstract(result.data);
+    state.abstracts.set(candidate.candidateKey, data);
+    renderAbstract(root, data);
   } catch (error) {
     if (request.signal.aborted) return;
-    const message = abstractErrorMessages[error.code]
-      ?? "要旨対訳を取得できませんでした。時間をおいて再試行してください。";
-    elements["abstract-content"].replaceChildren(text("p", message, "abstract-status"));
+    const missing = ["pubmed_abstract_missing", "abstract_missing", "abstract_unavailable"].includes(error.code);
+    const commands = missing ? [] : [action("再試行する", retry, "btn btn-secondary", "refresh")];
+    const source = safeUrl(candidate.source) || bookmarkSourceUrl(candidate);
+    if (source) commands.push(sourceLink("原典を開く", source));
+    root.replaceChildren(stateBox(missing ? "要旨がありません" : "要旨対訳の取得に失敗しました",
+      abstractErrorMessages[error.code] ?? "時間をおいて再試行してください。",
+      missing ? "doc" : "cloud-off", commands, !missing));
   }
 }
 
-const configureNavi = initNavi({ api, openDialog, closeDialog, sourceLink, reviewerValue, text, titles, abstractButton });
+elements["abstract-dialog"].addEventListener("close", () => clearAbstract(elements["abstract-content"]));
+function openAbstract(candidate) {
+  const heading = text("p", candidate.title, "en");
+  heading.lang = "en";
+  document.getElementById("abstract-paper").replaceChildren(text("p", "英語原題", "k-label"), heading, titles.render(candidate));
+  openDialog(elements["abstract-dialog"]);
+  displayAbstract(candidate, elements["abstract-content"], true);
+}
+
+const configureNavi = initNavi({ api, openDialog, closeDialog, sourceLink, reviewerValue, text, titles, abstractButton, displayAbstract, clearAbstract });
 
 async function loadReview(session) {
   // The isolated staging import contains bibliography only, with the default screening hint.
@@ -856,14 +835,10 @@ function adjustProgress(previousStatus, decision) {
 }
 
 async function saveDecision(decision, reason, duplicateOf) {
-  const reviewer = elements.reviewer.value.trim();
-  if (!reviewer) {
-    showToast("先にReviewerを入力してください");
-    elements.reviewer.focus();
-    return;
-  }
+  if (!requireReviewer()) return;
+  const reviewer = reviewerValue();
   const candidate = currentCandidate();
-  if (!candidate) return;
+  if (!candidate || state.transitioning) return;
   state.transitioning = true;
   updateCandidateControls(candidate);
   try {
@@ -872,18 +847,15 @@ async function saveDecision(decision, reason, duplicateOf) {
       body: JSON.stringify({ candidateKey: candidate.candidateKey, decision, reason, reviewer, duplicateOf }),
     });
     state.lastSaved = { candidate: { ...candidate, reviewStatus: decision }, decision };
-    elements["revise-last"].hidden = false;
     adjustProgress(result.previousStatus, decision);
     rememberReviewer(reviewer, result.reviewedAt);
     const feedback = decisionToastFeedback[decision];
     showToast(feedback?.message ?? "判定を保存しました", feedback?.tone);
-    await transitionCurrentCandidate(decision, () => state.queue.shift(), true);
+    if (currentCandidate() === candidate) await transitionCurrentCandidate(() => state.queue.shift(), true);
     state.transitioning = false;
     updateCandidateControls(currentCandidate());
     if (state.queue.length <= 5) await loadQueue();
   } catch (error) {
-    elements.candidate.classList.remove("is-sorting-in", "is-sorting-out");
-    delete elements.candidate.dataset.sortDecision;
     state.transitioning = false;
     showToast(error.message);
     updateCandidateControls(currentCandidate());
@@ -929,21 +901,46 @@ async function loadDuplicates(query = "") {
   }
 }
 
+const token = elements["admin-token"];
+const toggle = elements["pw-toggle"];
+toggle.addEventListener("click", () => {
+  const reveal = token.type === "password";
+  token.type = reveal ? "text" : "password";
+  toggle.setAttribute("aria-pressed", String(reveal));
+  toggle.replaceChildren(icon(reveal ? "eye-off" : "eye"));
+});
+
 elements["login-form"].addEventListener("submit", async (event) => {
   event.preventDefault();
+  const button = event.currentTarget.querySelector("button[type=submit]");
+  if (button.disabled) return;
   elements["login-error"].hidden = true;
+  elements["token-error"].hidden = token.validity.valid;
+  token.setAttribute("aria-invalid", String(!token.validity.valid));
+  if (!token.validity.valid) {
+    elements["token-error"].textContent = token.value ? "管理トークンの長さを確認してください。" : "管理トークンを入力してください。";
+    token.focus();
+    return;
+  }
+  button.disabled = true;
   try {
     await api("/api/review/v1/session", {
-      method: "POST",
-      body: JSON.stringify({ token: elements["admin-token"].value }),
+      method: "POST", body: JSON.stringify({ token: token.value }),
     });
-    elements["admin-token"].value = "";
+    token.value = "";
+    if (token.type === "text") toggle.click();
     await loadReview(await api("/api/review/v1/session"));
   } catch (error) {
-    showLogin(error.message);
+    showLogin(error.status === 401 ? "ログインできませんでした。管理トークンを確認してください。" : error.message);
+  } finally {
+    button.disabled = false;
   }
 });
 
+elements["apply-options"].addEventListener("click", () => {
+  closeDialog(elements["options-dialog"]);
+  elements["review-open"].click();
+});
 elements["options-button"].addEventListener("click", () => openDialog(elements["options-dialog"]));
 elements["close-options"].addEventListener("click", () => closeDialog(elements["options-dialog"]));
 elements.logout.addEventListener("click", async () => {
@@ -963,11 +960,7 @@ elements["close-bookmarks"].addEventListener("click", () => closeDialog(elements
 elements["close-colloquial"].addEventListener("click", () => closeDialog(elements["colloquial-dialog"]));
 elements["close-reason"].addEventListener("click", () => closeDialog(elements["reason-dialog"]));
 elements["show-bookmarks"].addEventListener("click", async () => {
-  if (!reviewerValue()) {
-    showToast("先にReviewerを入力してください");
-    elements.reviewer.focus();
-    return;
-  }
+  if (!requireReviewer()) return;
   await closeDialog(elements["options-dialog"]);
   openDialog(elements["bookmark-dialog"]);
   elements["bookmark-results"].replaceChildren(text("p", "ブックマークを読み込んでいます…", "abstract-status"));
@@ -1015,6 +1008,7 @@ if ([...elements["review-status"].options].some((option) => option.value === sav
   elements["review-status"].value = savedReviewStatus;
 }
 elements.reviewer.addEventListener("input", () => {
+  elements.reviewer.setCustomValidity("");
   localStorage.setItem("candidate-reviewer", reviewerValue());
   updateBookmarkCount();
   renderCandidate();
@@ -1036,11 +1030,13 @@ elements.previous.addEventListener("click", () => moveCandidate("previous"));
 elements.skip.addEventListener("click", () => moveCandidate("next"));
 elements["revise-last"].addEventListener("click", () => {
   if (!state.lastSaved) return;
-  state.queue.unshift(state.lastSaved.candidate);
+  const last = state.lastSaved.candidate;
+  state.queue = [last, ...state.queue.filter(row => row.candidateKey !== last.candidateKey)];
   state.lastSaved = null;
   elements["revise-last"].hidden = true;
   renderCandidate();
-  showToast("直前の候補を再表示しました");
+  focusOn(elements.candidate.querySelector("h2"));
+  showToast("直前の候補を再表示しました。判定を選び直せます。");
 });
 elements.include.addEventListener("click", () => saveDecision("include", "分子状水素H₂の生物医学研究で、タイトルと書誌情報を原資料で確認。"));
 elements["needs-review"].addEventListener("click", () => saveDecision("needs_review", "metadataだけでは対象判定に必要な情報が不足。"));
@@ -1143,12 +1139,19 @@ elements["duplicate-form"].addEventListener("submit", async (event) => {
   saveDecision("duplicate", "タイトルと書誌識別子を比較して同一報告と確認。", target.candidateKey);
 });
 
+const shortcuts = new Map([
+  ["1", "exclude"], ["2", "duplicate"], ["3", "needs-review"], ["4", "include"],
+  ["arrowleft", "previous"], ["arrowright", "skip"],
+  ["i", "include"], ["e", "exclude"], ["n", "needs-review"], ["d", "duplicate"],
+]);
 document.addEventListener("keydown", (event) => {
-  if (event.target.matches("input, textarea, select") || document.querySelector("dialog[open]")) return;
-  if (event.key.toLocaleLowerCase("en-US") === "i") elements.include.click();
-  else if (event.key.toLocaleLowerCase("en-US") === "e") elements.exclude.click();
-  else if (event.key.toLocaleLowerCase("en-US") === "n") elements["needs-review"].click();
-  else if (event.key.toLocaleLowerCase("en-US") === "d") elements.duplicate.click();
+  if (event.repeat || event.isComposing || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey ||
+    elements["review-app"].hidden || event.target.isContentEditable ||
+    event.target.matches("input, textarea, select") || document.querySelector("dialog[open]")) return;
+  const target = shortcuts.get(event.key.toLowerCase());
+  if (!target) return;
+  event.preventDefault();
+  elements[target].click();
 });
 
 api("/api/review/v1/session")

@@ -1,3 +1,5 @@
+import { detailNavigation } from "./navigation.js";
+import { focusOn, icon, stateBox, action } from "./ui.js";
 import { element, safeHttpUrl, facts, section, label } from "./dom.js";
 
 const container = document.querySelector("#study");
@@ -26,13 +28,22 @@ function card(title, content) {
 }
 
 function renderStudy(study, evidence) {
-  const fragment = document.createDocumentFragment();
-  const badges = element("div", { className: "badge-row" });
+  const top = element("div", { className: "container" });
+  const layout = element("div", { className: "container study-layout" });
+  const fragment = element("div");
+  const toc = element("nav", { className: "toc" });
+  toc.setAttribute("aria-label", "研究詳細の目次");
+  const entries = element("ol");
+  toc.append(element("h2", { text: "目次" }), entries);
+  layout.append(toc, fragment);
+  const badges = element("div", { className: "tags study-tags" });
   [study.bibliography.publicationYear, label(study.classification.speciesType), label(study.classification.studyDesign), label(study.verification.status)]
-    .forEach((value) => badges.append(element("span", { className: "badge", text: value })));
-  fragment.append(badges, element("h1", { className: "study-title", text: study.bibliography.title }));
+    .forEach((value) => badges.append(element("span", { className: "tag", text: value })));
+  const title = element("h1", { className: "study-title en", text: study.bibliography.title });
+  title.lang = "en";
+  top.append(title, badges);
   if (study.recordKind === "fixture") {
-    fragment.append(element("p", { className: "fixture-notice", text: study.fixtureNotice }));
+    top.append(element("p", { className: "fixture-notice", text: study.fixtureNotice }));
   }
 
   const overview = section("研究概要");
@@ -43,6 +54,16 @@ function renderStudy(study, evidence) {
     ["公開日", study.bibliography.publicationDate],
     ["言語", study.bibliography.language],
   ]));
+  const keybox = element("div", { className: "keybox" });
+  const summary = element("div", { className: "box" });
+  const side = element("div", { className: "keybox__side" });
+  summary.append(facts([
+    ["対象", study.classification.speciesType], ["研究方法", study.classification.studyDesign],
+    ["取り入れ方", study.interventions.map(row => label(row.administrationRoute)).join("、")],
+    ["確認状態", study.verification.status],
+  ]));
+  keybox.append(summary, side);
+  top.append(keybox);
   fragment.append(overview);
 
   const design = section("研究対象・デザイン");
@@ -74,7 +95,7 @@ function renderStudy(study, evidence) {
   ]))));
   fragment.append(interventions);
 
-  const outcomes = section("Outcomes");
+  const outcomes = section("評価項目と結果");
   study.outcomes.forEach((item) => outcomes.append(card(item.name, facts([
     ["分類", item.classification],
     ["測定方法", item.measurementMethod],
@@ -88,7 +109,7 @@ function renderStudy(study, evidence) {
   ]))));
   fragment.append(outcomes);
 
-  const safety = section("Safety");
+  const safety = section("安全性");
   safety.append(facts([
     ["有害事象", study.safety?.adverseEvents],
     ["重篤な有害事象", study.safety?.seriousAdverseEvents],
@@ -97,7 +118,7 @@ function renderStudy(study, evidence) {
   ]));
   fragment.append(safety);
 
-  const transparency = section("Funding / COI");
+  const transparency = section("資金提供と利益相反");
   transparency.append(facts([
     ["資金提供", study.researchTransparency?.funding],
     ["利益相反", study.researchTransparency?.conflictOfInterest],
@@ -107,7 +128,7 @@ function renderStudy(study, evidence) {
   ]));
   fragment.append(transparency);
 
-  const verification = section("Verification / Provenance");
+  const verification = section("検証の根拠");
   verification.append(element("p", { text: study.verification.note }));
   if (!evidence.length) verification.append(element("p", { text: "根拠スニペットは未収録です。" }));
   evidence.forEach((item) => verification.append(card(item.fieldName, facts([
@@ -121,18 +142,28 @@ function renderStudy(study, evidence) {
   ]))));
   fragment.append(verification);
 
-  const original = section("Original paper");
+  const authors = section("著者");
+  authors.append(authorLinks(study.bibliography.authors));
+  fragment.append(authors);
+  const original = section("原典");
   const links = Object.entries(study.bibliography.links)
     .map(([name, url]) => [name, safeHttpUrl(url)])
     .filter(([, url]) => url);
   if (!links.length) {
-    original.append(element("p", { text: "原論文リンクは未収録です。fixtureには実在しない識別子を付与していません。" }));
+    original.append(element("p", { text: "原論文リンクは未収録です。" }));
   } else {
+    const source = element("a", { className: "btn btn-primary", text: "原典を開く（別タブ）" });
+    source.href = links[0][1];
+    source.target = "_blank";
+    source.rel = "noopener noreferrer";
+    source.append(icon("external"));
+    side.append(source);
     const list = element("ul");
     links.forEach(([name, url]) => {
       const item = element("li");
       const anchor = element("a", { text: name });
       anchor.href = url;
+      anchor.target = "_blank";
       anchor.rel = "noopener noreferrer";
       item.append(anchor);
       list.append(item);
@@ -140,7 +171,24 @@ function renderStudy(study, evidence) {
     original.append(list);
   }
   fragment.append(original);
-  container.replaceChildren(fragment);
+  for (const [index, section] of [...fragment.children].entries()) {
+    section.id = section === original ? "original" : "section-" + (index + 1);
+    section.tabIndex = -1;
+    if (section.childElementCount === 1 && section.children[0] === section.lastChild) {
+      section.append(element("p", { text: "未収録" }));
+    }
+    const item = element("li");
+    const link = element("a", { text: section.querySelector("h2").textContent });
+    link.href = "#" + section.id;
+    item.append(link);
+    entries.append(item);
+  }
+  container.replaceChildren(top, layout);
+  const target = document.getElementById(location.hash.slice(1));
+  if (target?.classList.contains("sec")) {
+    focusOn(target);
+    target.scrollIntoView();
+  } else focusOn(title, false);
 }
 
 async function loadStudy() {
@@ -159,9 +207,10 @@ async function loadStudy() {
   statusElement.textContent = "構造化された研究情報";
 }
 
+detailNavigation();
 try {
   await loadStudy();
 } catch (error) {
   statusElement.textContent = "読み込みエラー";
-  container.replaceChildren(element("p", { className: "error-message", text: error.message }));
+  container.replaceChildren(stateBox("研究を取得できませんでした", error.message, "cloud-off", [action("再試行する", () => location.reload())], true));
 }
