@@ -85,7 +85,7 @@ Bibliography、authors、affiliations、public professional contacts、classific
 
 ## Remote MCP
 
-MCP SDK v2の`McpServer` factoryをrequestごとに作り、Cloudflare Agents SDKの`createMcpHandler()`へ渡します。`legacy: "reject"`で旧transportを受け付けず、Streamable HTTPだけを使用します。Durable Objects、session state、SSE、write tool、AI provider callはありません。CORS middlewareは`corsOptions: false`とし、wildcard CORSを付与しません。
+MCP SDK v2の `McpServer` と `createMcpHandler` をリクエストごとに生成する。POSTの本文を16KiBに制限し、バッチと別オリジンを拒否する。ステートレスなStreamable HTTPでJSONを返し、セッション、外部AI、書き込みツール、ワイルドカードCORSは使用しない。
 
 ## Rate limiting
 

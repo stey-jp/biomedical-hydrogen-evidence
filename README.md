@@ -84,7 +84,7 @@ Consensusは同一fieldの正規化値を比較します。各providerの短いs
 
 ## MCP
 
-`/mcp`はMCP SDK v2とCloudflare Agents SDKの`createMcpHandler()`を使う、read-only・stateless・Streamable HTTP endpointです。`McpAgent`、Durable Objects、旧SSE transport、自作protocolは使用しません。
+`/mcp`はMCP SDK v2の`createMcpHandler`を使う、read-only・stateless・Streamable HTTP endpointです。`McpAgent`、Durable Objects、旧SSE transport、自作protocolは使用しません。
 
 Tools:
 
@@ -159,9 +159,8 @@ npm run extraction:dry-run
 
 Dependenciesは次の3つだけです。
 
-- `agents`: Cloudflare公式のstateless MCP handler
 - `@modelcontextprotocol/server`: MCP SDK v2 server（protocolを自作しないため）
-- `zod`: MCP tool input schema（Agents SDKの推奨peer dependency）
+- `zod`: MCP tool input schema
 
 `wrangler`はlocal D1、Worker development、deploy用のdev dependencyです。frontend runtime dependencyはありません。
 

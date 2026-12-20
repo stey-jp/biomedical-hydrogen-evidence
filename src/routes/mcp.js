@@ -2,8 +2,7 @@ import { id, input as termsInput, locale, search, Conflict } from "../terminolog
 import { ValidationError, NotFoundError } from "../utils/validation.js";
 import { readBody } from "../utils/json-body.js";
 import { errorResponse } from "../utils/responses.js";
-import { McpServer } from "@modelcontextprotocol/server";
-import { createMcpHandler } from "agents/mcp/server";
+import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { createStudyService } from "../services/studies.js";
 import { getBiomedicalHydrogenStudy, mcpResult, searchBiomedicalHydrogenEvidence } from "./mcp-tools.js";
@@ -97,30 +96,34 @@ function safeTool(run) {
   };
 }
 
-export async function handleMcp(request, env, ctx) {
-  if (request.method === "POST") {
-    try {
-      const body = await readBody(request);
-      if (Array.isArray(body)) throw new ValidationError();
-      // SDK validation diagnostics may quote caller-provided keys. Reject before dispatch.
-      if (
-        body?.method === "tools/call" &&
-        !schemas.get(body.params?.name)?.safeParse(body.params?.arguments ?? {}).success
-      ) {
-        throw new ValidationError();
-      }
-      request = new Request(request, { body: JSON.stringify(body) });
-    } catch {
-      return errorResponse(request, 400, "invalid_request", "Invalid request.");
+export async function handleMcp(request, env) {
+  if (request.method !== "POST") return errorResponse(request, 405, "method_not_allowed", "Use POST.");
+  const url = new URL(request.url);
+  if (url.search) return errorResponse(request, 400, "invalid_request", "Use the request body.");
+  if (request.headers.has("origin") && request.headers.get("origin") !== url.origin)
+    return errorResponse(request, 403, "invalid_origin", "Invalid origin.");
+  let body;
+  try {
+    body = await readBody(request);
+    if (!body || Array.isArray(body) || ["subscriptions/listen", "events/stream"].includes(body.method))
+      throw new ValidationError();
+    // SDK validation diagnostics may quote caller-provided keys. Reject before dispatch.
+    if (
+      body?.method === "tools/call" &&
+      !schemas.get(body.params?.name)?.safeParse(body.params?.arguments ?? {}).success
+    ) {
+      throw new ValidationError();
     }
+  } catch {
+    return errorResponse(request, 400, "invalid_request", "Invalid request.");
   }
   const handler = createMcpHandler(() => createBiomedicalHydrogenMcpServer(createStudyService(env.DB)), {
-    route: "/mcp",
-    corsOptions: false,
     legacy: "reject",
-    responseMode: "auto",
+    responseMode: "json",
+    maxRequestBodySize: 16384,
+    maxSubscriptions: 0,
   });
-  const response = await handler(request, env, ctx);
+  const response = await handler.fetch(request, { parsedBody: body });
   const headers = new Headers(response.headers);
   headers.set("cache-control", "no-store");
   return new Response(response.body, { status: response.status, headers });

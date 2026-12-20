@@ -28,13 +28,12 @@
     "terms:check": "node scripts/terminology/check-local.mjs"
   },
   "dependencies": {
-    "@modelcontextprotocol/server": "2.0.0",
-    "agents": "0.20.1",
-    "zod": "4.4.3"
+    "@modelcontextprotocol/server": "2.6.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "ajv": "^8.20.0",
-    "wrangler": "4.120.1",
+    "wrangler": "4.176.0",
     "yaml": "^2.9.1"
   },
   "engines": {

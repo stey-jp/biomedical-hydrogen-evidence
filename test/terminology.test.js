@@ -322,3 +322,12 @@ test("no input echo, keyword fallback, bounded JSON and no legacy cursor", async
     0,
   );
 });
+
+test("MCP rejects cross-origin requests, streaming subscriptions, and batches before dispatch", async () => {
+  const { request } = setup();
+  const [path, body, headers] = rpc();
+  assert.equal((await request(path, body, { ...headers, origin: "https://external.example" })).status, 403);
+  assert.equal((await request(path, [body], headers)).status, 400);
+  assert.equal((await request(path, { ...body, method: "subscriptions/listen" }, headers)).status, 400);
+  assert.equal((await request(path)).status, 405);
+});

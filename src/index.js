@@ -110,7 +110,7 @@ export async function handleRequest(request, env, ctx = {}) {
   if (url.pathname === "/mcp") {
     const limited = await guardPublic(request, env, "mcp");
     if (limited) return limited;
-    return handleMcp(request, env, ctx);
+    return handleMcp(request, env);
   }
 
   if ([
