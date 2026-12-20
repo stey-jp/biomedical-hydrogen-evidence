@@ -1,3 +1,5 @@
+import { initNavi } from "./navi.js";
+
 const state = {
   queue: [],
   loading: false,
@@ -878,7 +880,10 @@ async function openAbstract(candidate) {
   }
 }
 
-async function loadReview() {
+const configureNavi = initNavi({ api, openDialog, closeDialog, sourceLink, reviewerValue, text });
+
+async function loadReview(session) {
+  configureNavi(session);
   showApp();
   await Promise.all([loadProgress(), loadQueue({ reset: true }), loadBookmarks(), loadReviewers()]);
 }
@@ -973,7 +978,7 @@ elements["login-form"].addEventListener("submit", async (event) => {
       body: JSON.stringify({ token: elements["admin-token"].value }),
     });
     elements["admin-token"].value = "";
-    await loadReview();
+    await loadReview(await api("/api/review/v1/session"));
   } catch (error) {
     showLogin(error.message);
   }

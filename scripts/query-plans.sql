@@ -29,3 +29,13 @@ EXPLAIN QUERY PLAN SELECT id FROM field_verification_events WHERE study_id = 1 O
 EXPLAIN QUERY PLAN SELECT translated_text FROM candidate_translations WHERE candidate_id = 1 AND field_name = 'title' AND target_language = 'ja';
 EXPLAIN QUERY PLAN SELECT setting_value FROM translation_settings WHERE setting_key = 'deepl-glossary:biomedical-hydrogen-en-ja-v1';
 EXPLAIN QUERY PLAN SELECT candidate_id FROM candidate_review_bookmarks WHERE reviewer = 'reviewer-1' ORDER BY created_at DESC, candidate_id DESC LIMIT 500;
+
+EXPLAIN QUERY PLAN SELECT card FROM navi_publications
+ WHERE (publication_year,public_id) < (2026,'NAV-example')
+ ORDER BY publication_year DESC,public_id DESC LIMIT 11;
+EXPLAIN QUERY PLAN SELECT p.card FROM navi_search
+ JOIN navi_publications p ON p.candidate_id=navi_search.rowid
+ WHERE navi_search MATCH '"dementia"' ORDER BY p.publication_year DESC,p.public_id DESC LIMIT 11;
+EXPLAIN QUERY PLAN SELECT c.candidate_key,p.public_id FROM study_candidates c
+ LEFT JOIN navi_publications p ON p.candidate_id=c.id
+ WHERE c.review_status='include' ORDER BY c.publication_year DESC,c.id DESC LIMIT 21;

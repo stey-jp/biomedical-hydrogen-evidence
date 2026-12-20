@@ -6,6 +6,69 @@ info:
 servers:
   - url: /
 paths:
+  /api/v1/navi/search:
+    get:
+      summary: Search only active Navi approvals when the feature is enabled
+      parameters:
+        - $ref: '#/components/parameters/Query'
+        - $ref: '#/components/parameters/SpeciesType'
+        - $ref: '#/components/parameters/StudyDesign'
+        - $ref: '#/components/parameters/AdministrationRoute'
+        - $ref: '#/components/parameters/Condition'
+        - $ref: '#/components/parameters/AuthorId'
+        - $ref: '#/components/parameters/YearFrom'
+        - $ref: '#/components/parameters/YearTo'
+        - $ref: '#/components/parameters/HumanVerifiedOnly'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Active cards in descending publication year and public ID order
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, preparing, nextCursor]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/NaviCard' } }
+                  preparing: { type: boolean, description: True only when no active cards exist }
+                  nextCursor: { type: [string, 'null'] }
+        '400': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/navi/studies/{publicId}:
+    get:
+      summary: Fetch one active Navi card
+      parameters:
+        - name: publicId
+          in: path
+          required: true
+          schema: { type: string, pattern: '^NAV-[a-f0-9]{24}$' }
+      responses:
+        '200':
+          description: Approved metadata only
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/NaviCard' }
+        '404': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/navi/meta/filters:
+    get:
+      summary: Suggest authors and conditions from active cards only
+      responses:
+        '200':
+          description: Options from the approved projection
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  naviApproved: { const: true }
+                  authors: { type: array, items: { $ref: '#/components/schemas/NaviOption' } }
+                  conditions: { type: array, items: { $ref: '#/components/schemas/NaviOption' } }
+        '429': { $ref: '#/components/responses/RateLimited' }
   /healthz:
     get:
       summary: Check Worker and D1 health
@@ -251,6 +314,33 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
   schemas:
+    NaviOption:
+      type: object
+      properties:
+        value: { type: string }
+        label: { type: string }
+    NaviCard:
+      type: object
+      required: [publicId, naviApproved, recordKind, title, publicationYear, source, credit, rightsStatus, authors, administrationRoutes, verificationStatus]
+      properties:
+        publicId: { type: string }
+        naviApproved: { const: true }
+        recordKind: { const: published }
+        title: { type: string }
+        publicationYear: { type: integer }
+        source: { type: string, format: uri }
+        journal: { type: string }
+        rightsStatus: { enum: [cc_by, cc0, public_domain] }
+        credit: { type: string }
+        authors: { type: array, items: { $ref: '#/components/schemas/NaviOption' } }
+        administrationRoutes: { type: array, items: { type: string } }
+        condition:
+          oneOf:
+            - $ref: '#/components/schemas/NaviOption'
+            - type: 'null'
+        speciesType: { type: string }
+        studyDesign: { type: string }
+        verificationStatus: { const: unverified }
     StudySummary:
       type: object
       required: [publicId, title, publicationYear, speciesType, studyDesign, administrationRoutes, verificationStatus]

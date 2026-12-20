@@ -1,0 +1,73 @@
+import { validateSearchInput } from "../services/studies.js";
+import { ValidationError } from "../utils/validation.js";
+import { errorResponse, jsonResponse } from "../utils/responses.js";
+import { searchInput } from "./api.js";
+
+function reply(request, data) {
+  return jsonResponse(request, data, { cacheControl: "no-store", headers: { "x-robots-tag": "noindex, nofollow" } });
+}
+
+async function search(db, params) {
+  const input = searchInput(params);
+  // Cursor uses the stable public ID. Never expose a candidate row number.
+  const cursor = input.cursor?.match(/^(\d{4})_(NAV-[a-f0-9]{24})$/u);
+  if (input.cursor && !cursor) throw new ValidationError("Invalid cursor");
+  const filters = validateSearchInput({ ...input, cursor: null });
+  const clauses = ["1=1"];
+  const values = [];
+  function add(clause, ...args) {
+    clauses.push(clause);
+    values.push(...args);
+  }
+  if (filters.normalizedQuery.ftsQuery) {
+    add("candidate_id IN (SELECT rowid FROM navi_search WHERE navi_search MATCH ?)", filters.normalizedQuery.ftsQuery);
+  }
+  if (filters.yearFrom) add("publication_year>=?", filters.yearFrom);
+  if (filters.yearTo) add("publication_year<=?", filters.yearTo);
+  if (filters.speciesType) add("json_extract(card,'$.speciesType')=?", filters.speciesType);
+  if (filters.studyDesign) add("json_extract(card,'$.studyDesign')=?", filters.studyDesign);
+  if (filters.condition) add("json_extract(card,'$.condition.value')=?", filters.condition);
+  if (filters.administrationRoute) add("EXISTS (SELECT 1 FROM json_each(card,'$.administrationRoutes') WHERE value=?)", filters.administrationRoute);
+  if (filters.authorId) add("EXISTS (SELECT 1 FROM json_each(card,'$.authors') WHERE json_extract(value,'$.value')=?)", filters.authorId);
+  if (filters.humanVerifiedOnly) add("json_extract(card,'$.verificationStatus')='human_verified'");
+  if (cursor) add("(publication_year,public_id)<(?,?)", Number(cursor[1]), cursor[2]);
+
+  const page = db.prepare("SELECT card FROM navi_publications WHERE " + clauses.join(" AND ")
+    + " ORDER BY publication_year DESC,public_id DESC LIMIT ?").bind(...values, filters.limit + 1);
+  const [rows, count] = await db.batch([page, db.prepare("SELECT EXISTS(SELECT 1 FROM navi_publications) AS available")]);
+  const data = rows.results.slice(0, filters.limit).map(row => JSON.parse(row.card));
+  const last = data.at(-1);
+  return {
+    data, preparing: !count.results[0].available,
+    nextCursor: rows.results.length > filters.limit ? last.publicationYear + "_" + last.publicId : null,
+  };
+}
+
+async function suggestions(db) {
+  const [authors, conditions] = await db.batch([
+    db.prepare(`SELECT DISTINCT json_extract(a.value,'$.value') AS value,json_extract(a.value,'$.label') AS label
+      FROM navi_publications p, json_each(p.card,'$.authors') a ORDER BY label`),
+    db.prepare(`SELECT json_extract(card,'$.condition.value') AS value,min(json_extract(card,'$.condition.label')) AS label
+      FROM navi_publications WHERE json_extract(card,'$.condition.value') IS NOT NULL GROUP BY value ORDER BY label`),
+  ]);
+  return { naviApproved: true, authors: authors.results, conditions: conditions.results };
+}
+
+export async function handleNavi(request, db) {
+  if (request.method !== "GET") return errorResponse(request, 405, "method_not_allowed", "Read only.");
+  const url = new URL(request.url);
+  const path = url.pathname.slice("/api/v1/navi/".length);
+  try {
+    if (path === "search") return reply(request, await search(db, url.searchParams));
+    if (path === "meta/filters") return reply(request, await suggestions(db));
+    const match = path.match(/^studies\/(NAV-[a-f0-9]{24})$/u);
+    if (match) {
+      const row = await db.prepare("SELECT card FROM navi_publications WHERE public_id=?").bind(match[1]).first();
+      if (row) return reply(request, { data: JSON.parse(row.card) });
+    }
+    return errorResponse(request, 404, "not_found", "Not found.");
+  } catch (error) {
+    if (error instanceof ValidationError) return errorResponse(request, 400, "invalid_request", error.message);
+    throw error;
+  }
+}

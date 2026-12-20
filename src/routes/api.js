@@ -6,7 +6,7 @@ const API_NOTICE = {
   medicalDisclaimer: "A study report is not proof that a medical effect is established. This service does not provide medical advice.",
 };
 
-function searchInput(searchParams) {
+export function searchInput(searchParams) {
   return {
     query: searchParams.get("query") ?? searchParams.get("q"),
     speciesType: searchParams.get("speciesType"),

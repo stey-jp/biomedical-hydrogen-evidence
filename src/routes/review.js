@@ -1,3 +1,6 @@
+import { sha256 } from "../utils/hash.js";
+import { listNaviCandidates, decideNavi } from "../services/navi-review.js";
+import { ValidationError } from "../utils/validation.js";
 import {
   createReviewSession,
   expiredReviewSessionCookie,
@@ -167,11 +170,6 @@ function reviewerView(row) {
     reviewCount: Number(row.review_count),
     lastReviewedAt: row.last_reviewed_at,
   };
-}
-
-async function sha256(value) {
-  const digest = await crypto.subtle.digest("SHA-256", textEncoder.encode(value));
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 function snapshot(row) {
@@ -436,7 +434,28 @@ export async function handleReview(request, env, options = {}) {
     return securedError(request, 401, "authentication_required", "Review login is required.");
   }
   if (url.pathname === "/api/review/v1/session" && request.method === "GET") {
-    return securedJson(request, { authenticated: true });
+    return securedJson(request, { authenticated: true, ...(env.NAVI_ENABLED === "true" && { navi: true, staging: env.STAGING === "true" }) });
+  }
+  if (env.NAVI_ENABLED === "true" && url.pathname.startsWith("/api/review/v1/navi/")) {
+    try {
+      if (request.method === "GET" && url.pathname === "/api/review/v1/navi/candidates") {
+        return securedJson(request, await listNaviCandidates(env.DB, url.searchParams));
+      }
+      if (request.method === "POST" && ["/api/review/v1/navi/preview", "/api/review/v1/navi/decision"].includes(url.pathname)) {
+        if (!sameOrigin(request)) return securedError(request, 403, "invalid_origin", "Same-origin request required.");
+        const input = await jsonBody(request);
+        const result = await decideNavi(env.DB, input, url.pathname.endsWith("/decision"), url.origin);
+        if (!result) return securedError(request, 409, "revision_changed", "掲載状態か内容が変わりました。一覧から再確認してください。");
+        return securedJson(request, result);
+      }
+    } catch (error) {
+      if (error instanceof ValidationError) return securedError(request, 400, "invalid_request", error.message);
+      if (error instanceof SyntaxError || error instanceof RangeError || error instanceof TypeError) {
+        return securedError(request, 400, "invalid_request", "入力内容を確認してください。");
+      }
+      throw error;
+    }
+    return securedError(request, 404, "not_found", "Route not found.");
   }
   if (url.pathname === "/api/review/v1/queue" && request.method === "GET") {
     const hint = screeningHint(url.searchParams.get("screeningHint"));

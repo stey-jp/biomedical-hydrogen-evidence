@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Biomedical Hydrogen Evidenceの候補論文をスマートフォンから確認する管理画面です。">
+  <meta name="robots" content="noindex,nofollow">
   <meta name="referrer" content="no-referrer">
   <meta name="color-scheme" content="light">
   <title>Candidate Review · Biomedical Hydrogen Evidence</title>
@@ -19,7 +20,10 @@
       <h1>Candidate Review</h1>
     </div>
     <button id="options-button" type="button" class="header-icon-button" aria-label="オプション設定を開く" aria-haspopup="dialog" hidden>
-      <span class="material-symbols-rounded" aria-hidden="true">settings</span>
+      <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M3 6h4m4 0h10M3 12h12m4 0h2M3 18h4m4 0h10"/>
+        <circle cx="9" cy="6" r="2"/><circle cx="17" cy="12" r="2"/><circle cx="9" cy="18" r="2"/>
+      </svg>
     </button>
   </header>
 
@@ -39,6 +43,7 @@
     </section>
 
     <div id="review-app" hidden>
+      <button type="button" class="primary" id="navi-open" aria-haspopup="dialog" hidden>水素論文ナビの掲載管理</button>
       <section class="progress-panel" aria-label="進捗">
         <div class="progress-copy">
           <strong id="progress-text">0 / 0 完了</strong>
@@ -66,6 +71,80 @@
       </section>
     </div>
   </main>
+
+  <dialog id="navi-dialog" aria-labelledby="navi-heading">
+    <div class="dialog-card">
+      <div class="dialog-heading">
+        <h2 id="navi-heading">水素論文ナビの掲載管理</h2>
+        <button type="button" id="navi-close" aria-label="閉じる" class="icon-button">✕</button>
+      </div>
+      <p id="navi-environment" hidden>ステージング専用です。本番には反映されません。</p>
+      <p id="navi-note" role="status"></p>
+      <form id="navi-search">
+        <label>掲載状態
+          <select name="status">
+            <option value="all">採用済みすべて</option>
+            <option value="pending">掲載待ち</option>
+            <option value="active">掲載中</option>
+          </select>
+        </label>
+        <label>原題・PMID・DOI
+          <input name="query" type="search" maxlength="200">
+        </label>
+        <button class="secondary">絞り込む</button>
+      </form>
+      <div id="navi-list"></div>
+      <form id="navi-edit" hidden>
+        <button type="button" class="secondary" id="navi-back">一覧に戻る</button>
+        <div id="navi-paper"></div>
+        <label>承認担当者名<input name="reviewer" autocomplete="off" required maxlength="200"></label>
+        <fieldset id="navi-fields">
+          <legend>公開する書誌と分類</legend>
+          <label>書誌の再掲載条件
+            <select name="license" required>
+              <option value="">原典で確認して選択</option>
+              <option value="public_domain">パブリックドメイン</option>
+              <option value="cc0">CC0 1.0</option>
+              <option value="cc_by_4.0">CC BY 4.0</option>
+              <option value="cc_by_3.0">CC BY 3.0</option>
+              <option value="cc_by_2.5">CC BY 2.5</option>
+              <option value="cc_by_2.0">CC BY 2.0</option>
+              <option value="cc_by_1.0">CC BY 1.0</option>
+            </select>
+          </label>
+          <p class="dialog-help">収集時の権利情報は参考です。全項目の再掲載条件を確認できない場合は掲載を見送ってください。</p>
+          <label>病名・症状（任意）<input name="condition" maxlength="120" placeholder="例　認知症"></label>
+          <label>水素の取り入れ方
+            <select name="administrationRoute">
+              <option value="">未指定</option><option value="inhalation">水素吸入</option>
+              <option value="bath">水素風呂</option><option value="hydrogen_rich_water">水素水</option>
+              <option value="saline">水素を含む生理食塩水</option><option value="injection">注射</option>
+              <option value="topical">外用</option><option value="dialysis">透析</option><option value="other">その他</option>
+            </select>
+          </label>
+          <label>研究対象
+            <select name="speciesType">
+              <option value="">未指定</option><option value="human">人</option><option value="animal">動物</option>
+              <option value="in_vitro">細胞</option><option value="review">総説</option><option value="other">その他</option>
+            </select>
+          </label>
+          <label>研究の種類
+            <select name="studyDesign">
+              <option value="">未指定</option><option value="randomized_controlled_trial">ランダム化比較試験</option>
+              <option value="case_report">症例報告</option><option value="review">総説</option>
+            </select>
+          </label>
+        </fieldset>
+        <button class="primary" id="navi-preview">掲載内容を確認する</button>
+      </form>
+      <form id="navi-confirm" hidden>
+        <div id="navi-projection"></div>
+        <label class="navi-check"><input type="checkbox" required><span id="navi-agree"></span></label>
+        <button class="primary" id="navi-save"></button>
+        <button type="button" id="navi-cancel" class="secondary">入力に戻る</button>
+      </form>
+    </div>
+  </dialog>
 
   <dialog id="options-dialog" class="options-dialog" aria-labelledby="options-title">
     <div class="dialog-card">

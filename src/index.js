@@ -1,3 +1,4 @@
+import { handleNavi } from "./routes/navi.js";
 import { handleApi } from "./routes/api.js";
 import { handleMcp } from "./routes/mcp.js";
 import { handleReview } from "./routes/review.js";
@@ -110,6 +111,9 @@ export async function handleRequest(request, env, ctx = {}) {
   if (url.pathname.startsWith("/api/v1/")) {
     const limited = await enforceRateLimit(request, env.API_RATE_LIMITER, "api");
     if (limited) return limited;
+    if (env.NAVI_ENABLED === "true" && url.pathname.startsWith("/api/v1/navi/")) {
+      return handleNavi(request, env.DB);
+    }
     return handleApi(request, createStudyService(env.DB));
   }
 
@@ -146,7 +150,9 @@ export async function handleScheduled(env, options = {}) {
 export default {
   async fetch(request, env, ctx) {
     try {
-      return await handleRequest(request, env, ctx);
+      const response = await handleRequest(request, env, ctx);
+      if (env.STAGING === "true") response.headers.set("x-robots-tag", "noindex, nofollow");
+      return response;
     } catch (error) {
       console.error("Unhandled request error", error instanceof Error ? error.message : "unknown");
       return errorResponse(request, 500, "internal_error", "An unexpected error occurred.");

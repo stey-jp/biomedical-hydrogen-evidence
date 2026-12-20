@@ -82,7 +82,7 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
   line-height: 1;
 }
 .header-icon-button:hover { border-color: var(--line); background: var(--background); }
-.header-icon-button .material-symbols-rounded { font-size: 1.75rem; }
+.header-icon-button { flex-shrink: 0; }
 
 main {
   width: min(100%, 760px);
@@ -514,3 +514,17 @@ dialog.is-visible::backdrop { background: rgb(10 20 15 / 55%); }
   *::before,
   *::after { scroll-behavior: auto !important; }
 }
+
+#navi-open { width: 100%; margin-top: 12px; }
+#navi-dialog { width: min(calc(100% - 18px), 650px); overflow-wrap: anywhere; }
+#navi-dialog :is(form, fieldset, #navi-list, article) { display: grid; min-width: 0; gap: 12px; }
+#navi-dialog :is(input, select, label, div) { min-width: 0; }
+#navi-dialog :is(article, fieldset) { border: 1px solid var(--line); padding: 14px; border-radius: 14px; margin: 0; }
+#navi-dialog p { margin: 0; }
+#navi-dialog .navi-state { font-weight: 700; color: var(--accent); }
+#navi-environment { border-radius: 8px; color: #744400; background: #fff4da; padding: 10px; }
+#navi-note { font-weight: 700; }
+#navi-note:empty { display: none; }
+#navi-dialog .navi-check { display: flex; gap: 10px; align-items: center; min-height: 48px; }
+#navi-dialog .navi-check input { width: 23px; height: 23px; flex-shrink: 0; min-height: 0; accent-color: var(--accent); }
+#navi-dialog .navi-revoke { background: var(--danger); border-color: var(--danger); }

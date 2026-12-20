@@ -171,7 +171,7 @@ function mapEvidence(item) {
   };
 }
 
-function validateSearchInput(input = {}) {
+export function validateSearchInput(input = {}) {
   const query = optionalText(input.query, "query", 200) ?? "";
   const speciesType = optionalEnum(input.speciesType, "speciesType", SPECIES_TYPES);
   const administrationRoute = optionalEnum(
