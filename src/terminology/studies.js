@@ -40,15 +40,16 @@ export async function coverage(db, dict, input) {
   if (scopes.has("side")) relaxations.push("omitSide");
   if (scopes.has("pair")) relaxations.push("omitBodyPart");
   const meta = { ...dict.meta, relaxations };
+  const corpus = input.navi ? "navi_studies" : "public_studies";
   const row = await db
     .prepare(
-      `SELECT EXISTS(SELECT 1 FROM public_studies) AS ready,
-    EXISTS(SELECT 1 FROM public_studies s JOIN study_terms t ON s.id=t.study_id AND t.revision=s.updated_at
+      `SELECT EXISTS(SELECT 1 FROM ${corpus}) AS ready,
+    EXISTS(SELECT 1 FROM ${corpus} s JOIN study_terms t ON s.id=t.study_id AND t.revision=s.updated_at
       WHERE t.version=? AND t.status='confirmed' AND
       ((? AND t.disease_id IS NOT NULL) OR (? AND t.symptom_id IS NOT NULL) OR (? AND t.body_part_id IS NOT NULL)
        OR (? AND t.symptom_id IS NOT NULL AND t.body_part_id IS NOT NULL))
       AND (?=0 OR t.side IS NOT NULL)) AS known,
-    EXISTS(SELECT 1 FROM json_each(?) scope JOIN public_studies s
+    EXISTS(SELECT 1 FROM json_each(?) scope JOIN ${corpus} s
       WHERE NOT EXISTS(SELECT 1 FROM terminology_assessments a WHERE a.version=? AND a.study_id=s.id
         AND a.revision=s.updated_at AND a.scope=scope.value)) AS incomplete,
     CASE WHEN ? THEN EXISTS(SELECT 1 FROM active_designations WHERE version=?) END AS designated,

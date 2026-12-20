@@ -20,6 +20,38 @@ function* insert(table, rows) {
   if (sql !== start) yield sql + ";\n";
 }
 
+// Keep a whole spelling together, including large suffix fan-outs. The
+// leading space prevents JS from reordering integer-looking object keys.
+export function* pages(m) {
+  const grouped = new Map();
+  for (const [key, priority, id] of m.keys) {
+    assert(m.concepts.has(id), "Orphan term key");
+    if (!grouped.has(key)) grouped.set(key, []);
+    grouped.get(key).push([priority, id]);
+  }
+  const binary = (a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b));
+  let items = [],
+    hits = 0,
+    bytes = 0;
+  const row = () => [m.version, items[0][0].slice(1), hits, Object.fromEntries(items)];
+  for (const key of [...grouped.keys()].sort(binary)) {
+    const matches = grouped.get(key).sort(([a, x], [b, y]) => a - b || binary(x, y));
+    const lists = [[], []];
+    for (const [priority, id] of matches) lists[Number(priority > 2)].push(id);
+    const entry = [" " + key, lists];
+    const size = Buffer.byteLength(JSON.stringify(entry));
+    if (items.length && (items.length >= 96 || bytes + size > 12000)) {
+      yield row();
+      items = [];
+      bytes = hits = 0;
+    }
+    items.push(entry);
+    hits += matches.length;
+    bytes += size;
+  }
+  if (items.length) yield row();
+}
+
 export function* stage(m) {
   const v = m.version;
   yield (
@@ -31,10 +63,16 @@ export function* stage(m) {
     "concepts",
     [...m.concepts.values()].map((c) => [v, c.id, c.kind, c]),
   );
-  yield* insert(
-    "term_keys",
-    m.keys.map((row) => [v, ...row]),
-  );
+  const directory = [];
+  for (const kind of ["disease", "symptom", "bodyPart"]) {
+    const ids = [...m.concepts.values()]
+      .filter((c) => c.kind === kind)
+      .map((c) => c.id)
+      .sort();
+    for (let i = 0; i < ids.length; i += 128) directory.push([v, kind, ids[i], ids.slice(i, i + 128)]);
+  }
+  yield* insert("concept_lists", directory);
+  yield* insert("term_pages", pages(m));
   yield* insert(
     "designations",
     [...m.notices.values()].map((n) => [v, n.number, n.officialName, n.validFrom, n.validUntil, n.source]),
@@ -76,19 +114,21 @@ export function reindex(m) {
   for (const f of m.rules.fixed)
     for (const name of [f.ja, ...f.aliases]) phrases.push([name, f.symptomId, f.bodyPartId, null]);
   const base = `INSERT OR IGNORE INTO study_terms (version,study_id,revision,disease_id,symptom_id,body_part_id,side,basis,locator,status)`;
+  const lookup = (expr, kind) => `CROSS JOIN term_pages pgs ON pgs.version=${v} AND pgs.first_key=(
+        SELECT first_key FROM term_pages WHERE version=${v} AND first_key<=${expr} ORDER BY first_key DESC LIMIT 1)
+    CROSS JOIN json_each(json_extract(pgs.entries,'$.'||json_quote(' '||${expr})||'[0]')) k
+    JOIN concepts c ON c.version=${v} AND c.id=k.value AND c.kind='${kind}'`;
   return `DELETE FROM study_terms WHERE version=${v} AND basis IN ('population','outcome');
     ${base}
-    SELECT ${v},s.id,s.updated_at,k.id,NULL,NULL,NULL,'population','populations.condition','confirmed'
+    SELECT ${v},s.id,s.updated_at,k.value,NULL,NULL,NULL,'population','populations.condition','confirmed'
     FROM public_studies s JOIN populations p ON p.study_id=s.id
-    JOIN term_keys k ON k.version=${v} AND k.priority<=2 AND k.key=lower(trim(coalesce(nullif(p.condition_canonical,''),p.disease_or_condition)))
-    JOIN concepts c ON c.version=k.version AND c.id=k.id AND c.kind='disease'
-    GROUP BY s.id HAVING count(DISTINCT k.id)=1;
+    ${lookup("lower(trim(coalesce(nullif(p.condition_canonical,''),p.disease_or_condition)))", "disease")}
+    GROUP BY s.id HAVING count(DISTINCT k.value)=1;
     ${base}
-    SELECT ${v},s.id,s.updated_at,NULL,k.id,NULL,NULL,'outcome','outcomes/'||o.id,'confirmed'
+    SELECT ${v},s.id,s.updated_at,NULL,k.value,NULL,NULL,'outcome','outcomes/'||o.id,'confirmed'
     FROM public_studies s JOIN outcomes o ON o.study_id=s.id
-    JOIN term_keys k ON k.version=${v} AND k.priority<=2 AND k.key=lower(trim(o.name))
-    JOIN concepts c ON c.version=k.version AND c.id=k.id AND c.kind='symptom'
-    GROUP BY s.id,o.id HAVING count(DISTINCT k.id)=1;
+    ${lookup("lower(trim(o.name))", "symptom")}
+    GROUP BY s.id,o.id HAVING count(DISTINCT k.value)=1;
     ${base}
     SELECT ${v},s.id,s.updated_at,NULL,json_extract(j.value,'$[1]'),json_extract(j.value,'$[2]'),
       json_extract(j.value,'$[3]'),'outcome','outcomes/'||o.id,'confirmed'
@@ -103,7 +143,6 @@ export function reindex(m) {
 export function validate(m) {
   const counts = {
     concepts: m.concepts.size,
-    term_keys: m.keys.length,
     designations: m.notices.size,
     designation_links: m.links.length,
   };
@@ -116,6 +155,14 @@ export function validate(m) {
         ([table, n]) => "(SELECT count(*) FROM " + table + " WHERE version=" + literal(m.version) + ")=" + n,
       )
       .join(" AND ") +
+    " AND (SELECT sum(json_array_length(ids)) FROM concept_lists WHERE version=" +
+    literal(m.version) +
+    ")=" +
+    m.concepts.size +
+    " AND (SELECT sum(hits) FROM term_pages WHERE version=" +
+    literal(m.version) +
+    ")=" +
+    m.keys.length +
     " AND NOT EXISTS(SELECT 1 FROM pragma_foreign_key_check);\n"
   );
 }

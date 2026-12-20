@@ -60,6 +60,10 @@ export const search = input.extend({
   limit: z.number().int().min(1).max(20).optional(),
   cursor: z.string().min(1).max(200).optional(),
 });
+export const naviSearch = search.extend({
+  freeFullText: z.boolean().optional(),
+  hasAbstract: z.boolean().optional(),
+});
 export function parse(schema, value) {
   const result = schema.safeParse(value);
   if (!result.success) throw new ValidationError("Invalid request.");

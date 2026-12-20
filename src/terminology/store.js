@@ -66,24 +66,40 @@ export async function dictionary(db, language = "ja") {
     if (query) {
       const exact = await db
         .prepare(
-          `SELECT id FROM term_keys WHERE version=? AND key IN
-        (SELECT value FROM json_each(?)) AND priority<=2 LIMIT 96`,
+          `SELECT h.value AS id FROM json_each(?) q
+           CROSS JOIN term_pages p ON p.version=? AND p.first_key=(
+             SELECT first_key FROM term_pages WHERE version=? AND first_key<=q.value
+             ORDER BY first_key DESC LIMIT 1)
+           CROSS JOIN json_each(json_extract(p.entries,'$.'||json_quote(' '||q.value)||'[0]')) h
+           LIMIT 96`,
         )
-        .bind(version, JSON.stringify([...phrases]))
+        .bind(JSON.stringify([...phrases]), version, version)
         .all();
-      hits.push(...exact.results);
+      hits.push(...exact.results.map((row) => row.id));
     }
     if (prefix) {
       const matches = await db
         .prepare(
-          `SELECT id FROM term_keys WHERE version=? AND key>=? AND key<?
-        ORDER BY key,priority,id LIMIT 48`,
+          `SELECT entries FROM term_pages WHERE version=? AND first_key>=coalesce((
+             SELECT first_key FROM term_pages WHERE version=? AND first_key<=?
+             ORDER BY first_key DESC LIMIT 1),'') AND first_key<?
+           ORDER BY first_key LIMIT 3`,
         )
-        .bind(version, prefix, prefix + String.fromCodePoint(0x10ffff))
+        .bind(version, version, prefix, prefix + String.fromCodePoint(0x10ffff))
         .all();
-      hits.push(...matches.results);
+      let remaining = 48;
+      outer: for (const row of matches.results) {
+        for (const [word, lists] of Object.entries(JSON.parse(row.entries))) {
+          if (!word.startsWith(" " + prefix)) continue;
+          for (const list of lists)
+            for (const id of list) {
+              hits.push(id);
+              if (!--remaining) break outer;
+            }
+        }
+      }
     }
-    await load([...ids, ...hits.map((x) => x.id)]);
+    await load([...ids, ...hits]);
     for (const t of terms)
       for (const id of termIds(t)) {
         if (t[records.get(id)?.kind + "Id"] !== id) throw new ValidationError("Invalid term.");
@@ -116,23 +132,32 @@ export async function dictionary(db, language = "ja") {
         if (match[1] !== version) throw new Conflict("cursor_expired");
         after = match[3];
       }
-      const rare = kind === "rare";
-      const sql =
-        "SELECT " +
-        columns +
-        " FROM concepts c WHERE c.version=? AND c.kind=? AND c.id>? " +
-        (rare ? "AND c.id IN (SELECT disease_id FROM active_designations WHERE version=?) " : "") +
-        "ORDER BY c.id LIMIT ?";
-      const found = await fetchRows(
-        sql,
-        version,
-        rare ? "disease" : kind,
-        after,
-        ...(rare ? [version] : []),
-        limit + 1,
-      );
-      const data = found.slice(0, limit);
-      const nextCursor = found.length > limit ? [version, kind, data.at(-1).id].join(".") : null;
+      let ids;
+      if (kind === "rare") {
+        const { results } = await db
+          .prepare(
+            `SELECT DISTINCT disease_id FROM active_designations
+          WHERE version=? AND disease_id>? ORDER BY disease_id LIMIT ?`,
+          )
+          .bind(version, after, limit + 1)
+          .all();
+        ids = results.map((row) => row.disease_id);
+      } else {
+        const { results } = await db
+          .prepare(
+            `SELECT ids FROM concept_lists
+          WHERE version=? AND kind=? AND first_id>=coalesce((
+            SELECT first_id FROM concept_lists WHERE version=? AND kind=? AND first_id<=?
+            ORDER BY first_id DESC LIMIT 1),'') ORDER BY first_id LIMIT 2`,
+          )
+          .bind(version, kind, version, kind, after)
+          .all();
+        ids = results.flatMap((row) => JSON.parse(row.ids)).filter((id) => id > after);
+      }
+      const page = ids.slice(0, limit);
+      await load(page);
+      const data = page.map((id) => records.get(id));
+      const nextCursor = ids.length > limit ? [version, kind, data.at(-1).id].join(".") : null;
       return { data, pagination: { limit, nextCursor }, ...meta };
     },
   };

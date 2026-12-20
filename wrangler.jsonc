@@ -7,25 +7,10 @@
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": [
-      "/api/*",
-      "/mcp",
-      "/healthz",
-      "/",
-      "/index.html",
-      "/study",
-      "/study.html",
-      "/authors",
-      "/authors.html",
-      "/author",
-      "/author.html",
-      "/review",
-      "/review/",
-      "/review.html"
-    ]
+    "run_worker_first": ["/api/*", "/mcp", "/healthz", "/review", "/review/", "/review.html"]
   },
   "triggers": {
-    "crons": ["0 * * * *"]
+    "crons": ["0 3,9,15,21 * * *"]
   },
   "d1_databases": [
     {
@@ -36,33 +21,50 @@
     }
   ],
   "vars": {
-    "API_DAILY_LIMIT": "3000",
-    "MCP_DAILY_LIMIT": "500",
-    "HEALTH_DAILY_LIMIT": "500"
+    "API_DAILY_LIMIT": "2000",
+    "MCP_DAILY_LIMIT": "300",
+    "HEALTH_DAILY_LIMIT": "100"
   },
   "ratelimits": [
     {
       "name": "PUBLIC_RATE_LIMITER",
-      "namespace_id": "1004",
-      "simple": { "limit": 120, "period": 60 }
+      "namespace_id": "43120",
+      "simple": {
+        "limit": 80,
+        "period": 60
+      }
     },
     {
       "name": "API_RATE_LIMITER",
-      "namespace_id": "1001",
-      "simple": { "limit": 60, "period": 60 }
+      "namespace_id": "43121",
+      "simple": {
+        "limit": 30,
+        "period": 60
+      }
     },
     {
       "name": "MCP_RATE_LIMITER",
-      "namespace_id": "1002",
-      "simple": { "limit": 20, "period": 60 }
+      "namespace_id": "43122",
+      "simple": {
+        "limit": 10,
+        "period": 60
+      }
     },
     {
       "name": "REVIEW_RATE_LIMITER",
-      "namespace_id": "1003",
-      "simple": { "limit": 60, "period": 60 }
+      "namespace_id": "43123",
+      "simple": {
+        "limit": 60,
+        "period": 60
+      }
     }
   ],
   "observability": {
     "enabled": false
+  },
+  "minify": true,
+  "preview_urls": false,
+  "limits": {
+    "cpu_ms": 30
   }
 }

@@ -22,6 +22,13 @@ const SUMMARY_COLUMNS = `
   ) AS author_names
 `;
 
+const NAVI_COLUMNS = `s.public_id,s.publication_year,s.title,s.journal,s.doi,s.pmid,
+  s.rights,s.credit,s.free_full_text,s.has_abstract,c.species_type,c.study_design,
+  p.condition_canonical,p.disease_or_condition,
+  (SELECT json_group_array(json_object('value',a.public_id,'label',a.display_name) ORDER BY sa.author_order)
+    FROM study_authors sa JOIN authors a ON a.id=sa.author_id WHERE sa.study_id=s.id) AS authors,
+  (SELECT json_group_array(DISTINCT administration_route) FROM interventions WHERE study_id=s.id) AS routes`;
+
 function rows(result) {
   return result?.results ?? [];
 }
@@ -91,16 +98,22 @@ export function buildSearchStatement(input) {
   if (input.humanVerifiedOnly) {
     conditions.push("s.verification_status = 'human_verified'");
   }
+  if (input.navi && input.freeFullText) conditions.push("s.free_full_text=1");
+  if (input.navi && input.hasAbstract) conditions.push("s.has_abstract=1");
+  if (input.naviId) {
+    conditions.push("s.public_id=?");
+    bindings.push(input.naviId);
+  }
   addTermFilters(input,conditions,bindings);
   if (input.cursor) {
-    conditions.push("(s.publication_year < ? OR (s.publication_year = ? AND s.public_id < ?))");
-    bindings.push(input.cursor.publicationYear, input.cursor.publicationYear, input.cursor.publicId);
+    conditions.push("((s.publication_year,s.public_id)<(?,?))");
+    bindings.push(input.cursor.publicationYear, input.cursor.publicId);
   }
 
   bindings.push(input.limit + 1);
   return {
-    sql: `SELECT ${SUMMARY_COLUMNS}
-      FROM public_studies s
+    sql: `SELECT ${input.navi ? NAVI_COLUMNS : SUMMARY_COLUMNS}
+      FROM ${input.navi ? "navi_studies" : "public_studies"} s
       ${joins.join("\n")}
       WHERE ${conditions.join(" AND ")}
       ORDER BY s.publication_year DESC, s.public_id DESC

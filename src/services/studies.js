@@ -1,3 +1,4 @@
+import { naviCard, naviFilters } from "./navi.js";
 import { terminologyService } from "../terminology/service.js";
 import { createStudiesRepository, decodeCursor } from "../repositories/studies.js";
 import { normalizeSearchQuery, normalizeStructuredTerm } from "../search/normalize.js";
@@ -214,7 +215,14 @@ function validateSearchInput(input = {}) {
 
 export function createStudyService(db) {
   const service = createStudyServiceFromRepository(createStudiesRepository(db));
-  return { ...service, ...terminologyService(db,service) };
+  return { ...service, ...terminologyService(db,service),
+    naviFilters: () => naviFilters(db),
+    async naviDetail(naviId) {
+      const page = await service.searchPage({navi:true,naviId,limit:1});
+      if (!page.data.length) throw new NotFoundError();
+      return {data:page.data[0]};
+    }
+  };
 }
 
 export function createStudyServiceFromRepository(repository) {
@@ -223,11 +231,12 @@ export function createStudyServiceFromRepository(repository) {
       const validated = validateSearchInput(input);
       const result = await repository.search({
         ...validated,
+        ...(input.navi ? {navi:true, naviId:input.naviId, freeFullText:input.freeFullText, hasAbstract:input.hasAbstract} : {}),
         groups: input.groups, version: input.version, rareDiseaseOnly: input.rareDiseaseOnly,
         ftsQuery: validated.normalizedQuery.ftsQuery,
       });
       return {
-        data: result.rows.map(mapSummary),
+        data: result.rows.map(input.navi ? naviCard : mapSummary),
         pagination: {
           limit: validated.limit,
           nextCursor: result.nextCursor,

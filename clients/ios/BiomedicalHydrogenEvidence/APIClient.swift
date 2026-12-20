@@ -16,7 +16,7 @@ enum APIClientError: LocalizedError {
 
 struct APIClient {
     static let shared = APIClient()
-    private let baseURL = URL(string: "https://biomedical-hydrogen-evidence.flat-voice-876d.workers.dev")!
+    private let baseURL = URL(string: "https://biomedical-hydrogen-evidence.stey-jp.workers.dev")!
     private let decoder = JSONDecoder()
     private let session = URLSession(configuration: .ephemeral)
 

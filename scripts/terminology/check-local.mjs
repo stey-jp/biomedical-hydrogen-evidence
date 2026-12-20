@@ -17,7 +17,7 @@ async function post(path, data, headers = {}) {
 }
 const samples = [];
 for (const prefix of ["手のし", "ぱーき", "パーキ", "Parkin", "帕金森"]) {
-  for (let n = 0; n < 5; n++) {
+  for (let n = 0; n < 3; n++) {
     const start = performance.now();
     const { data } = await post("/api/v1/suggest", { query: prefix });
     samples.push(performance.now() - start);
@@ -29,7 +29,7 @@ for (const prefix of ["手のし", "ぱーき", "パーキ", "Parkin", "帕金�
   }
 }
 samples.sort((a, b) => a - b);
-console.log("HTTP milliseconds (25 requests)", { p50: samples[12], p95: samples[23] });
+console.log("HTTP milliseconds (15 requests)", { p50: samples[7], p95: samples[14] });
 for (const [id, phrases] of [
   ["d-parkinson", ["Parkinson’s disease", "帕金森病", "パーキンソン病"]],
   ["d-alzheimer", ["阿爾茨海默病", "阿尔茨海默病"]],

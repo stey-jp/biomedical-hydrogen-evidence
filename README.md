@@ -6,8 +6,8 @@ Open, structured and verifiable evidence for biomedical research on molecular hy
 
 Biomedical Hydrogen Evidenceは、分子状水素に関する生物医学研究を、構造化・検証可能・追跡可能な形で公開するためのオープンなエビデンス基盤です。Cloudflare上の公開基盤、再現可能な研究候補収集、3-provider独立Extraction、Evidence照合、human review workflow、公式iOS / Android read-only clientsを実装しています。
 
-- Official Web: https://biomedical-hydrogen-evidence.flat-voice-876d.workers.dev
-- Remote MCP: https://biomedical-hydrogen-evidence.flat-voice-876d.workers.dev/mcp
+- Official Web: https://biomedical-hydrogen-evidence.stey-jp.workers.dev
+- Remote MCP: https://biomedical-hydrogen-evidence.stey-jp.workers.dev/mcp
 
 ## Purpose
 
@@ -200,9 +200,9 @@ npx @modelcontextprotocol/inspector@latest
 
 ## 利用上限と費用対策
 
-公開APIは接続元ごとに60回/分、MCPは20回/分。拠点内の共有枠は120回/分です。公開系は任意の認証ヘッダーによる別枠を作りません。さらにD1の原子的なカウンターでUTC日ごとに REST 3,000、MCP 500、health 500 リクエストまでに制限します。検索以外や入力不備も枠を消費します。記録は区分・UTC日付・使用数のみです。超過時は429、制限機能の障害時は503です。
+公開APIは接続元ごとに30回/分、MCPは10回/分。拠点内の共有枠は80回/分です。公開系は任意の認証ヘッダーによる別枠を作りません。さらにD1の原子的なカウンターでUTC日ごとに REST（ナビを含む）2,000、MCP 300、health 100 リクエストまでに制限します。検索以外や入力不備も枠を消費します。記録は区分・UTC日付・使用数のみです。超過時は429、制限機能の障害時は503です。
 
-緊急停止は wrangler.jsonc の API_DAILY_LIMIT、MCP_DAILY_LIMIT、HEALTH_DAILY_LIMIT の対象値を 0 にして反映します。非公開reviewの制限は独立しています。大量の着信そのものや拒否処理にも[Workersの料金](https://developers.cloudflare.com/workers/platform/pricing/)が発生し得ます。金額上限を保証する仕組みではありません。有料環境では公開前に契約、CPU上限、独自ドメインのエッジ制限と直接到達経路を確認してください。
+緊急停止は wrangler.jsonc の API_DAILY_LIMIT、MCP_DAILY_LIMIT、HEALTH_DAILY_LIMIT の対象値を 0 にして反映します。非公開reviewの制限は独立しています。大量の着信そのものや拒否処理にも[Workersの料金](https://developers.cloudflare.com/workers/platform/pricing/)が発生し得ます。金額上限を保証する仕組みではありません。WorkerはCPUを1回30msに制限し、プレビューURLを無効化します。静的ファイルはアセットから直接配信します。公開のworkers.devに対する着信数自体は遮断できないため、アカウント全体のリクエスト数とCPU使用量を確認してください。
 
 ## Deployment
 

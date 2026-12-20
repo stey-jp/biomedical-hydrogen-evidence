@@ -27,7 +27,8 @@ function withApiHeaders(response) {
 export async function handleApi(request, service) {
   const url = new URL(request.url);
   const path = url.pathname.slice("/api/v1/".length);
-  const post = request.method === "POST" && ["suggest", "normalize", "search", "authors"].includes(path);
+  const post =
+    request.method === "POST" && ["suggest", "normalize", "search", "authors", "navi/search"].includes(path);
   if (!post && request.method !== "GET" && request.method !== "HEAD") {
     return errorResponse(request, 405, "method_not_allowed", "The first-party API is read-only.");
   }
@@ -40,6 +41,19 @@ export async function handleApi(request, service) {
       ["body-parts", "bodyPart"],
       ["rare-diseases", "rare"],
     ]);
+    if (path.startsWith("navi/")) {
+      if (url.search) throw new ValidationError("Use a JSON body.");
+      const id = /^navi\/studies\/(NAV-[a-f0-9]{24})$/.exec(path)?.[1];
+      let page;
+      if (post) page = await service.searchStudies(await readBody(request), true);
+      else if (path === "navi/search") return errorResponse(request, 405, "method_not_allowed", "Use POST.");
+      else if (path === "navi/meta/filters") page = await service.naviFilters();
+      else if (id) page = await service.naviDetail(id);
+      else throw new NotFoundError();
+      return withApiHeaders(
+        jsonResponse(request, page, { cacheControl: "no-store", headers: { "x-robots-tag": "noindex" } }),
+      );
+    }
     if (post) {
       if (url.search) throw new ValidationError("Use a JSON body.");
       const body = await readBody(request);

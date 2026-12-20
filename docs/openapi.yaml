@@ -4,7 +4,8 @@ info:
   version: 1.0.0
   description: Read-only API used by the official Web and official clients. It is not advertised as a public developer platform.
 servers:
-  - url: /
+  - url: https://biomedical-hydrogen-evidence.stey-jp.workers.dev
+  - url: http://127.0.0.1:8793
 paths:
   /healthz:
     get:
@@ -198,6 +199,62 @@ paths:
         '400': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/v1/navi/search:
+    post:
+      operationId: searchNavi
+      description: Read-only JSON. Send conditions in the body only (16 KiB maximum). Responses are never cached.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NaviSearchInput' }
+      responses:
+        '200':
+          description: Results
+          headers:
+            Cache-Control: { schema: { const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NaviResults' }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/v1/navi/meta/filters:
+    get:
+      operationId: naviFilters
+      responses:
+        '200':
+          description: Options for currently approved cards
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [naviApproved, authors, conditions]
+                properties:
+                  naviApproved: { const: true }
+                  authors: { type: array, items: { $ref: '#/components/schemas/NaviOption' } }
+                  conditions: { type: array, items: { $ref: '#/components/schemas/NaviOption' } }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/v1/navi/studies/{id}:
+    get:
+      operationId: naviStudy
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, pattern: '^NAV-[a-f0-9]{24}$' } }
+      responses:
+        '200':
+          description: Approved bibliography only
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/NaviCard' }
+        '404': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/RateLimited' }
         '503': { $ref: '#/components/responses/Error' }
   /api/v1/search:
@@ -407,9 +464,61 @@ components:
         query: { type: string, maxLength: 200, description: Unselected text in UTF-16 units }
         groups: { type: array, maxItems: 6, items: { $ref: '#/components/schemas/Group' }, description: AND across groups. At most 12 terms total. }
         administrationRoute: { enum: [inhalation, hydrogen_rich_water, bath, saline, injection, topical, dialysis, other] }
-    SearchInput:
+    NaviSearchInput:
+      allOf:
+        - { $ref: '#/components/schemas/SearchFields' }
+        - type: object
+          properties:
+            freeFullText: { type: boolean }
+            hasAbstract: { type: boolean }
+      unevaluatedProperties: false
+    NaviOption:
+      type: object
+      required: [value, label]
+      properties:
+        value: { type: string }
+        label: { type: string }
+    NaviResults:
+      type: object
+      required: [data, preparing, nextCursor, meta]
+      properties:
+        data: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/NaviCard' } }
+        preparing: { type: boolean }
+        nextCursor: { type: [string, 'null'] }
+        meta:
+          type: object
+          required: [dictionaryVersion, coverage, corpusState]
+          properties:
+            dictionaryVersion: { type: string }
+            coverage: { enum: [complete, partial, unavailable] }
+            corpusState: { enum: [ready, empty] }
+    NaviCard:
       type: object
       additionalProperties: false
+      required: [publicId, title, publicationYear, naviApproved, recordKind, rightsStatus, credit, source, verificationStatus, authors, administrationRoutes, freeFullText, hasAbstract]
+      properties:
+        publicId: { type: string, pattern: '^NAV-[a-f0-9]{24}$' }
+        title: { type: string }
+        publicationYear: { type: integer }
+        journal: { type: string }
+        source: { type: string, format: uri }
+        naviApproved: { const: true }
+        recordKind: { const: published }
+        verificationStatus: { const: unverified }
+        rightsStatus: { enum: [cc_by, cc0, public_domain] }
+        credit: { type: string }
+        hasAbstract: { type: boolean }
+        freeFullText: { type: boolean }
+        speciesType: { type: string }
+        studyDesign: { type: [string, 'null'] }
+        condition: { anyOf: [{ $ref: '#/components/schemas/NaviOption' }, { type: 'null' }] }
+        administrationRoutes: { type: array, items: { type: string } }
+        authors: { type: array, items: { $ref: '#/components/schemas/NaviOption' } }
+    SearchInput:
+      $ref: '#/components/schemas/SearchFields'
+      unevaluatedProperties: false
+    SearchFields:
+      type: object
       properties:
         locale: { $ref: '#/components/schemas/Locale' }
         query: { type: string, maxLength: 200 }

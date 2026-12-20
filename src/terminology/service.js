@@ -1,4 +1,4 @@
-import { Conflict, input, parse, search } from "./schema.js";
+import { Conflict, input, parse, search, naviSearch } from "./schema.js";
 import { dictionary } from "./store.js";
 import { interpret } from "./interpret.js";
 import { coverage, studyMatches } from "./studies.js";
@@ -21,8 +21,8 @@ export function terminologyService(db, studies) {
     async listTerms(kind, params) {
       return (await dictionary(db, params.locale)).list(kind, params);
     },
-    async searchStudies(body) {
-      const data = parse(search, body);
+    async searchStudies(body, navi = false) {
+      const data = parse(navi ? naviSearch : search, body);
       const dict = await dictionary(db, data.locale);
       if (data.cursor) {
         const match = /^([a-f0-9]{16})\.([A-Za-z0-9_-]+)$/.exec(data.cursor);
@@ -38,6 +38,7 @@ export function terminologyService(db, studies) {
         administrationRoute: normalized.administrationRoute,
         query: normalized.remainingQuery,
         version: dict.version,
+        navi,
       };
       const result = await studies.searchPage(filters);
       result.query.original = data.query ?? "";
@@ -45,6 +46,14 @@ export function terminologyService(db, studies) {
       if (result.pagination.nextCursor)
         result.pagination.nextCursor = dict.version + "." + result.pagination.nextCursor;
       result.meta = await coverage(db, dict, filters);
+      if (navi) {
+        return {
+          data: result.data,
+          nextCursor: result.pagination.nextCursor,
+          preparing: result.meta.corpusState === "empty",
+          meta: result.meta,
+        };
+      }
       await studyMatches(db, dict, result.data);
       return result;
     },

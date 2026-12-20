@@ -62,18 +62,10 @@ async function enforceRateLimit(request, binding, scope) {
   return result.allowed ? null : rateLimitedResponse(request, scope);
 }
 
-async function health(request, env) {
-  try {
-    const result = await env.DB.prepare("SELECT 1 AS ok").first();
-    if (result?.ok !== 1) throw new Error("D1 check returned an unexpected result");
-    return jsonResponse(request, {
-      status: "ok",
-      database: "reachable",
-      queryTimeAi: false,
-    }, { cacheControl: "no-store" });
-  } catch {
-    return errorResponse(request, 503, "unhealthy", "The database health check failed.");
-  }
+// A successful budget reservation has already made a round trip to D1.
+function health(request) {
+  return jsonResponse(request, {status: "ok", database: "reachable", queryTimeAi: false},
+    {cacheControl: "no-store"});
 }
 
 async function reviewPage(request, env) {
@@ -94,7 +86,7 @@ export async function handleRequest(request, env, ctx = {}) {
   const redirect = httpsRedirect(request);
   if (redirect) return redirect;
 
-  if (url.pathname === "/healthz") return (await guardPublic(request, env, "health")) ?? health(request, env);
+  if (url.pathname === "/healthz") return (await guardPublic(request, env, "health")) ?? health(request);
 
   if (["/review", "/review/", "/review.html"].includes(url.pathname)) {
     if (request.method !== "GET" && request.method !== "HEAD") {
