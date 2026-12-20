@@ -47,7 +47,7 @@ function renderAuthor(author) {
   const badges = element("div", { className: "tags" });
   badges.append(element("span", { className: "tag", text: `収録研究 ${author.studies.length}件` }));
   if (author.orcid) badges.append(element("span", { className: "tag", text: `ORCID ${author.orcid}` }));
-  fragment.append(badges, element("h1", { className: "study-title", text: author.name }));
+  fragment.append(element("h1", { className: "study-title", text: author.name }), badges);
   if (author.nativeName && author.nativeName !== author.name) {
     fragment.append(element("p", { className: "lead", text: author.nativeName }));
   }
@@ -66,7 +66,6 @@ function renderAuthor(author) {
   const filterParagraph = element("p");
   filterParagraph.append(filterLink);
   overview.append(filterParagraph);
-  fragment.append(overview);
 
   const affiliations = section("所属");
   if (!author.affiliations.length) {
@@ -91,7 +90,6 @@ function renderAuthor(author) {
     });
     affiliations.append(list);
   }
-  fragment.append(affiliations);
 
   const contacts = section("公開連絡先");
   contacts.append(element("p", { className: "contact-notice", text: author.contactNotice }));
@@ -104,9 +102,8 @@ function renderAuthor(author) {
       ["出典", sourceLink(contact.sourceUrl)],
     ])));
   }
-  fragment.append(contacts);
 
-  const studies = section("収録研究");
+  const studies = section(`この著者の収録研究（${author.studies.length}件）`);
   if (!author.studies.length) {
     studies.append(element("p", { className: "empty-state", text: "公開中の収録研究はありません。" }));
   } else {
@@ -114,14 +111,15 @@ function renderAuthor(author) {
       const card = element("article", { className: "mini-study" });
       const heading = element("h3");
       heading.append(link(study.title, `/study?id=${encodeURIComponent(study.publicId)}`));
-      card.append(heading, element("p", {
-        className: "result-meta",
-        text: [study.publicationYear, study.journal, `著者順 ${study.authorOrder}`].filter(Boolean).join(" · "),
-      }));
+      heading.firstChild.className = "t";
+      const meta = element("div", { className: "tags" });
+      for (const text of [study.publicationYear, study.journal, `著者順 ${study.authorOrder}`].filter(Boolean)) {
+        meta.append(element("span", { className: "tag", text }));
+      }
+      card.append(heading, meta);
       studies.append(card);
     });
   }
-  fragment.append(studies);
   const layout = element("div", { className: "author-layout" });
   const profile = element("div");
   profile.append(overview, affiliations, contacts);

@@ -7,14 +7,14 @@ const statusElement = document.querySelector("#study-status");
 
 function authorLinks(authors) {
   if (!authors.length) return document.createTextNode("未収録");
-  const content = document.createDocumentFragment();
-  authors.forEach((author, index) => {
-    if (index) content.append(document.createTextNode("、"));
+  const content = element("div", { className: "author-chips" });
+  authors.forEach(author => {
     if (!author.publicId) {
       content.append(document.createTextNode(author.name));
       return;
     }
-    const link = element("a", { text: author.name });
+    const link = element("a", { className: "author-chip", text: author.name });
+    link.prepend(icon("users"));
     link.href = `/author?id=${encodeURIComponent(author.publicId)}`;
     content.append(link);
   });

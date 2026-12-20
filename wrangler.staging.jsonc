@@ -8,7 +8,7 @@
     "nodejs_compat"
   ],
   "minify": true,
-  "build": { "command": "node scripts/build-assets.mjs", "watch_dir": "./public" },
+  "build": { "command": "node scripts/build-assets.mjs --staging", "watch_dir": "./public" },
   "assets": {
     "directory": "./.generated/public",
     "binding": "ASSETS",
