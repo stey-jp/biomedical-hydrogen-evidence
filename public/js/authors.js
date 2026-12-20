@@ -21,12 +21,11 @@ function renderAuthor(author) {
   heading.append(link);
   article.append(heading);
   if (author.nativeName && author.nativeName !== author.name) {
-    article.append(element("p", { className: "result-meta", text: author.nativeName }));
+    article.append(element("p", { className: "small", text: author.nativeName }));
   }
-  article.append(element("p", {
-    className: "result-meta",
-    text: author.primaryAffiliation ? `所属：${author.primaryAffiliation}` : "所属：未収録",
-  }));
+  const affiliation = element("p", { className: "small" });
+  affiliation.append(element("span", { className: "muted", text: "所属" }), "　", author.primaryAffiliation || "未収録");
+  article.append(affiliation);
   article.append(badges);
   return article;
 }

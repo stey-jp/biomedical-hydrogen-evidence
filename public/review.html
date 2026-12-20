@@ -19,7 +19,7 @@
 </head>
 <body class="site-admin is-login">
   <a class="skip-link" href="#main">本文へ移動</a>
-  <p class="staging-bar" id="environment" hidden><span class="staging-tag">STAGING</span>ステージング環境　本番には反映されません</p>
+  <p class="staging-bar" id="environment" hidden><span class="staging-tag">STAGING</span><span>ステージング：本番には反映されません</span><span class="stage-scope">論文管理・検証用環境</span></p>
   <header class="adm-header">
     <div class="adm-container adm-header__inner">
       <a class="adm-brand" href="/review"><span class="adm-brand__eyebrow">Private · 論文管理</span><span class="adm-brand__name">Candidate Review</span></a>
@@ -34,19 +34,23 @@
     <section id="login-panel" class="login-wrap" hidden>
       <form id="login-form" class="wcard login-card" novalidate aria-labelledby="login-heading">
         <div><p class="eyebrow">Candidate Review</p><h1 class="h-page" id="login-heading">レビューにログイン</h1></div>
-        <p>管理者から受け取った<strong>管理トークン</strong>を入力してください。</p>
-        <p id="login-error" tabindex="-1" class="error-summary" role="alert" hidden></p>
+        <p>管理者から受け取った<strong>管理トークン</strong>を入力してください。<span class="staging-only">ここはステージング環境です。</span></p>
+        <div><div id="login-error" tabindex="-1" class="error-summary" role="alert" hidden>
+          <h2><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#alert-circle"/></svg>ログインできませんでした</h2>
+          <p id="login-message"></p>
+        </div></div>
         <div class="field">
           <input type="text" value="review-admin" autocomplete="username" hidden readonly>
           <label for="admin-token" class="label">管理トークン</label>
           <div class="pw">
-            <input id="admin-token" class="input" type="password" required minlength="32" maxlength="256" autocomplete="current-password" spellcheck="false" aria-describedby="token-help token-error" required>
+            <input id="admin-token" class="input" type="password" required minlength="32" maxlength="256" autocomplete="current-password" spellcheck="false" aria-describedby="token-help token-error">
             <button type="button" class="btn-icon" id="pw-toggle" aria-pressed="false" aria-label="管理トークンを表示"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#eye"/></svg></button>
           </div>
           <p class="error-text" id="token-error" role="alert" hidden></p>
-          <p class="help" id="token-help">管理トークンはこのサイトに保存されません。共有の端末では、作業後にログアウトしてください。</p>
+          <p class="help" id="token-help">トークンはこの端末に保存されません。共有の端末では、作業後にログアウトしてください。</p>
         </div>
         <button type="submit" class="btn btn-primary btn-block"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#lock"/></svg>ログイン</button>
+        <p class="help">管理トークンは第三者と共有しないでください。</p>
       </form>
     </section>
     <div id="review-app" class="adm-container review-layout" hidden>
@@ -56,7 +60,7 @@
           <p id="progress-text" class="progress-num" role="status"></p>
           <progress id="progress" value="0" max="1" aria-label="判定の進捗"></progress>
           <p class="counts" id="progress-detail"></p>
-          <div class="note"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#info"/></svg><p>「採用」は候補として残す判定です。水素論文ナビへの掲載は、掲載管理で別に審査・承認します。</p></div>
+          <div class="note"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#info"/></svg><p>「採用」は候補として残す判定です。水素論文ナビへの掲載は、<button class="inline-link" id="open-publications" type="button" hidden>掲載管理</button><span>掲載管理</span>で別に審査・承認します。</p></div>
         </section>
         <section class="cand-card" aria-label="判定する候補">
           <article id="candidate" aria-live="polite">候補を読み込んでいます…</article>
@@ -76,15 +80,17 @@
           <button id="needs-review" type="button" class="decision jbtn" aria-keyshortcuts="3"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#pause"/></svg><span>保留</span><kbd aria-hidden="true">3</kbd></button>
           <button id="include" type="button" class="decision jbtn jbtn-adopt" aria-keyshortcuts="4"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#check"/></svg><span>採用</span><kbd aria-hidden="true">4</kbd></button>
         </div>
-        <p class="judge__last"><span id="last-verdict"></span><button id="revise-last" type="button" class="btn-text" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#undo"/></svg>直前の判定を修正</button></p>
+        <p class="judge__last"><span id="last-verdict"></span><button id="revise-last" aria-label="直前の判定を修正" type="button" class="btn-text" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#undo"/></svg>修正する</button></p>
         <p class="judge__keys help">キーボード　1〜4 で判定、← → で前後の候補へ</p>
       </aside>
     </div>
     <section id="navi" class="adm-container adm-page" hidden>
       <nav class="crumbs" aria-label="現在の位置"><ol><li><button id="navi-back" type="button" class="btn-text">掲載管理</button></li><li id="breadcrumb"></li></ol></nav>
       <div class="page-head">
-        <h1 class="h-page accent-line" id="navi-heading"></h1>
+        <p class="eyebrow" id="navi-brand">水素論文ナビ</p>
+        <h1 class="h-page" id="navi-heading"></h1>
         <p class="lead" id="navi-lead"></p>
+        <ol class="flow" id="navi-flow" aria-label="掲載までの流れ"></ol>
       </div>
       <ol class="stepper" id="steps" aria-label="掲載審査の手順" hidden></ol>
       <p class="step-now" id="step-now" hidden></p>
@@ -92,9 +98,9 @@
       <div id="navi-notice" role="status" hidden></div>
       <div id="navi-directory">
         <form id="navi-search" class="pub-toolbar">
-          <fieldset><legend class="label">掲載状態</legend><div class="pills" id="navi-tabs"></div></fieldset>
+          <fieldset><legend class="label">表示する状態</legend><div class="pills" id="navi-tabs"></div></fieldset>
           <div class="field"><label for="navi-query" class="label">原題・PMID・DOIで検索</label>
-            <div class="pub-search"><input id="navi-query" class="input" type="search" name="query" maxlength="200">
+            <div class="pub-search"><input id="navi-query" class="input" placeholder="検索語を入力" type="search" name="query" maxlength="200">
             <button class="btn btn-secondary"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#search"/></svg>検索</button></div>
           </div>
         </form>
@@ -108,8 +114,12 @@
         </div>
         <div id="navi-fields" class="wcard form-card">
           <fieldset id="rights">
-            <legend class="h-sub">原典と再掲載条件</legend>
-            <label>書誌の再掲載条件（必須）
+            <legend class="h-sub">原典で確認すること</legend>
+            <div class="field">
+              <label class="label" for="source-checked">確認した項目 <span class="req">必須</span></label>
+              <label class="check"><input id="source-checked" type="checkbox" required>原典を開き、書誌と再掲載条件を確認しました。</label>
+            </div>
+            <label>書誌の再掲載条件 <span class="req">必須</span>
               <select class="select" name="license" id="license" required>
                 <option value="">原典で確認して選択</option>
                 <option value="public_domain">パブリックドメイン</option>
@@ -122,28 +132,39 @@
               </select>
             </label>
             <p class="help">収集時の権利情報は参考です。全項目の再掲載条件を確認できない場合は掲載を見送ってください。</p>
-            <label>審査担当者名（必須）
+            <div class="note"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#info"/></svg><p>公開APIに渡るのは書誌と分類だけです。要旨と参考訳は公開しません。</p></div>
+            <label>審査担当者名 <span class="req">必須</span>
               <input class="input" id="draft-reviewer" name="reviewer" maxlength="200" list="reviewer-history" autocomplete="off" required>
             </label>
-            <label class="check"><input id="source-checked" type="checkbox" required>原典を開き、書誌と再掲載条件を確認しました。</label>
+
           </fieldset>
           <fieldset id="classify" hidden>
-            <legend class="h-sub">公開する分類</legend>
-            <label>病名・症状（任意）<input class="input" name="condition" maxlength="120" placeholder="例　認知症"></label>
-            <label>水素の取り入れ方
-              <select class="select" name="administrationRoute">
-                <option value="">未指定</option><option value="inhalation">水素吸入</option>
-                <option value="bath">水素風呂</option><option value="hydrogen_rich_water">水素水</option>
-                <option value="saline">水素を含む生理食塩水</option><option value="injection">注射</option>
-                <option value="topical">外用</option><option value="dialysis">透析</option><option value="other">その他</option>
-              </select>
-            </label>
-            <label>研究対象
-              <select class="select" name="speciesType">
-                <option value="">未指定</option><option value="human">人</option><option value="animal">動物</option>
-                <option value="in_vitro">細胞</option><option value="review">総説</option><option value="other">その他</option>
-              </select>
-            </label>
+            <legend class="h-sub">ナビの絞り込みに使う分類</legend>
+            <label>疾患・状態 <span class="opt-mark">任意</span><input class="input" name="condition" maxlength="120" placeholder="例　認知症"></label>
+            <p class="help">特定の疾患を対象としない研究は空欄のままにします。</p>
+            <fieldset class="field"><legend class="label">水素の取り入れ方</legend>
+              <div class="pills">
+                <label class="pill"><input type="radio" name="administrationRoute" value="" checked><span><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#check"/></svg>未指定</span></label>
+                <label class="pill"><input type="radio" name="administrationRoute" value="inhalation"><span><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#check"/></svg>水素吸入</span></label>
+                <label class="pill"><input type="radio" name="administrationRoute" value="bath"><span><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#check"/></svg>水素風呂</span></label>
+                <label class="pill"><input type="radio" name="administrationRoute" value="hydrogen_rich_water"><span><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#check"/></svg>水素水</span></label>
+                <label class="pill"><input type="radio" name="administrationRoute" value="saline"><span><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#check"/></svg>水素を含む生理食塩水</span></label>
+                <label class="pill"><input type="radio" name="administrationRoute" value="injection"><span><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#check"/></svg>注射</span></label>
+                <label class="pill"><input type="radio" name="administrationRoute" value="topical"><span><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#check"/></svg>外用</span></label>
+                <label class="pill"><input type="radio" name="administrationRoute" value="dialysis"><span><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#check"/></svg>透析</span></label>
+                <label class="pill"><input type="radio" name="administrationRoute" value="other"><span><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#check"/></svg>その他</span></label>
+              </div>
+            </fieldset>
+            <fieldset class="field"><legend class="label">研究対象</legend>
+              <div class="pills">
+                <label class="pill"><input type="radio" name="speciesType" value="" checked><span><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#check"/></svg>未指定</span></label>
+                <label class="pill"><input type="radio" name="speciesType" value="human"><span><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#check"/></svg>人</span></label>
+                <label class="pill"><input type="radio" name="speciesType" value="animal"><span><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#check"/></svg>動物</span></label>
+                <label class="pill"><input type="radio" name="speciesType" value="in_vitro"><span><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#check"/></svg>細胞</span></label>
+                <label class="pill"><input type="radio" name="speciesType" value="review"><span><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#check"/></svg>総説</span></label>
+                <label class="pill"><input type="radio" name="speciesType" value="other"><span><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#check"/></svg>その他</span></label>
+              </div>
+            </fieldset>
             <label>研究の種類
               <select class="select" name="studyDesign">
                 <option value="">未指定</option><option value="randomized_controlled_trial">ランダム化比較試験</option>
@@ -151,14 +172,14 @@
               </select>
             </label>
             <fieldset>
-              <legend>原典で確認した閲覧条件（任意）</legend>
+              <legend>論文の閲覧 <span class="opt-mark">複数選べます</span></legend>
               <label class="check"><input type="checkbox" name="freeFullText" value="true">無料全文あり</label>
               <label class="check"><input type="checkbox" name="hasAbstract" value="true">抄録あり</label>
               <p class="help">実際に読めることを確認した項目だけを選びます。論文の本文や抄録は転載しません。</p>
             </fieldset>
           </fieldset>
           <div class="form-actions">
-            <button class="btn btn-secondary" id="step-back" type="button"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#chev-left"/></svg>戻る</button>
+            <button class="btn-text" id="step-back" type="button"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#chev-left"/></svg>戻る</button>
             <button class="btn btn-primary" id="step-next" type="submit"></button>
           </div>
         </div>
@@ -188,68 +209,93 @@
         </section>
       </div>
       <form id="navi-confirm" class="wcard" novalidate hidden>
-        <section id="summary" class="stack"></section>
+        <h2>承認する内容</h2>
+        <div id="summary"></div>
         <div class="field">
-          <label class="label" for="approver">承認担当者名（必須）</label>
+          <label class="label" for="approver">承認する担当者 <span class="req">必須</span></label>
           <input class="input" id="approver" maxlength="200" required autocomplete="off">
           <label class="check"><input id="navi-agree" type="checkbox" required>水素研究の原典・書誌・分類・再掲載条件と公開内容を確認しました。</label>
-          <button class="btn btn-primary btn-block" id="navi-save">掲載を承認する</button>
-          <button type="button" id="return-preview" class="btn-text">公開内容の確認に戻る</button>
+        </div>
+        <div class="form-actions">
+          <button type="button" id="return-preview" class="btn-text"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#arrow-left"/></svg>プレビューに戻る</button>
+          <button class="btn btn-primary" id="navi-save"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#check"/></svg>掲載を承認する</button>
         </div>
       </form>
       <div id="navi-done" class="result-panel" hidden></div>
     </section>
   </main>
   <dialog id="revoke-dialog" class="dlg dlg-danger" aria-labelledby="revoke-title">
-    <form id="revoke-form" novalidate class="dialog-card">
-      <div class="dlg__head"><h2 id="revoke-title"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#alert"/></svg>掲載の取り消し</h2>
-        <button type="button" class="btn-icon" aria-label="閉じる" id="close-revoke"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#x"/></svg></button></div>
-      <p class="error-summary error-text" role="alert" id="revoke-error"></p>
+    <div class="dlg__head">
+      <h2 id="revoke-title"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#ban"/></svg>掲載の取り消し</h2>
+      <button type="button" class="btn-icon" aria-label="閉じる" id="close-revoke"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#x"/></svg></button>
+    </div>
+    <form id="revoke-form" novalidate class="dlg__body stack">
+      <div class="error-summary" role="alert" id="revoke-error"></div>
       <div class="revoke-target" id="revoke-target"></div>
-      <p>取り消すと、水素論文ナビの検索結果と論文詳細から非表示になります。候補の採用判定は変わりません。</p>
-      <label>担当者名（必須）<input class="input" id="revoker" maxlength="200" required autocomplete="off"></label>
-      <label>取り消し理由（確認用・必須）<textarea class="input" id="revoke-reason" rows="3" maxlength="500" required></textarea></label>
-      <p class="help">理由はこの画面の確認用です。記録には保存されません。</p>
+      <section>
+        <h3 class="label">取り消すとどうなるか</h3>
+        <ul class="dash">
+          <li>水素論文ナビの検索結果と公開APIから外れます。</li>
+          <li>候補の採用判定は変わりません。</li>
+          <li>あとで審査をやり直せば、再び掲載できます。</li>
+        </ul>
+      </section>
+      <label class="field"><span class="label">担当者名 <span class="req">必須</span></span><input class="input" id="revoker" maxlength="200" required autocomplete="off"></label>
+      <label class="field"><span class="label">取り消す理由 <span class="req">必須</span></span>
+        <textarea class="textarea" rows="2" id="revoke-reason" maxlength="500" required aria-describedby="reason-help"></textarea>
+      </label>
+      <p class="help" id="reason-help">理由はこの画面の確認用です。記録には保存されません。</p>
       <label class="check"><input id="revoke-check" type="checkbox" required>対象と影響を確認し、掲載を取り消します。</label>
-      <div class="form-actions"><button type="button" class="btn btn-secondary" id="cancel-revoke">取り消さずに戻る</button>
-        <button class="btn btn-danger-solid" id="revoke-submit"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#ban"/></svg>掲載を取り消す</button></div>
     </form>
+    <div class="dlg__foot">
+      <button type="button" class="btn btn-secondary" id="cancel-revoke">取り消さずに閉じる</button>
+      <button type="submit" class="btn btn-danger-solid" id="revoke-submit" form="revoke-form"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#ban"/></svg>掲載を取り消す</button>
+    </div>
   </dialog>
   <dialog id="options-dialog" class="dlg options-dialog" aria-labelledby="options-title">
-    <div class="dialog-card">
-      <div class="dialog-heading">
-        <h2 id="options-title">絞り込み・ブックマーク</h2>
-        <button id="close-options" type="button" class="btn-icon" aria-label="閉じる"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#x"/></svg></button>
+    <div class="dlg__head">
+      <h2 id="options-title">絞り込み・ブックマーク</h2>
+      <button id="close-options" type="button" class="btn-icon" aria-label="閉じる"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#x"/></svg></button>
+    </div>
+    <div class="dlg__body stack">
+      <fieldset class="field" id="review-status">
+        <legend class="label">判定状態</legend>
+        <div class="pills">
+          <label class="pill"><input type="radio" name="reviewStatus" value="pending" checked><span><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#check"/></svg>未判定</span></label>
+          <label class="pill"><input type="radio" name="reviewStatus" value="include"><span><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#check"/></svg>採用</span></label>
+          <label class="pill"><input type="radio" name="reviewStatus" value="needs_review"><span><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#check"/></svg>保留</span></label>
+        </div>
+      </fieldset>
+      <div class="field">
+        <label class="label" for="screening-hint">対象キュー</label>
+        <select id="screening-hint" class="select">
+          <option value="likely_biomedical">優先候補</option>
+          <option value="needs_review">要確認候補</option>
+          <option value="likely_non_biomedical">対象外の可能性</option>
+        </select>
       </div>
-      <div class="options-fields">
-        <label>表示する判定状態
-          <select id="review-status">
-            <option value="pending">未判定</option>
-            <option value="needs_review">保留済み</option>
-            <option value="include">採用済み</option>
-          </select>
-        </label>
-        <label>対象キュー
-          <select id="screening-hint">
-            <option value="likely_biomedical">優先候補</option>
-            <option value="needs_review">要確認候補</option>
-            <option value="likely_non_biomedical">対象外の可能性</option>
-          </select>
-        </label>
-        <label>担当者名
-          <input id="reviewer" list="reviewer-history" maxlength="200" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="履歴から選択、または新規入力">
-          <datalist id="reviewer-history"></datalist>
-        </label>
+      <div class="field">
+        <label class="label" for="reviewer">担当者名（Reviewer）</label>
+        <input id="reviewer" list="reviewer-history" class="input" maxlength="200" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="履歴から選択、または新規入力" aria-describedby="reviewer-help">
+        <datalist id="reviewer-history"></datalist>
+        <p class="help" id="reviewer-help">判定の記録に残る名前です。</p>
       </div>
-      <div class="options-actions">
-        <button type="button" class="btn btn-primary" id="apply-options">この条件で表示する</button>
-        <button id="show-bookmarks" type="button" class="btn btn-secondary bookmark-count-button">
-          <span>ブックマーク</span>
-          <span id="bookmark-count" class="count-badge" aria-label="0件">0</span>
+      <section>
+        <h3 class="label">ブックマーク</h3>
+        <button id="show-bookmarks" type="button" class="btn-text bookmark-count-button">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#bookmark-fill"/></svg>ブックマークを表示<span id="bookmark-count" class="count-badge" aria-label="0件">0</span>
         </button>
-        <button id="export-csv" type="button" class="btn btn-secondary">CSV書き出し</button>
-        <button id="logout" type="button" class="btn btn-secondary logout-button">ログアウト</button>
-      </div>
+      </section>
+      <section class="field">
+        <h3 class="label">判定結果の書き出し</h3>
+        <div class="actions"><button id="export-csv" type="button" class="btn btn-secondary btn-sm"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#doc"/></svg>CSVで書き出す</button></div>
+        <p class="help">選択したキューの判定結果を書き出します。</p>
+      </section>
+    </div>
+    <div class="dlg__foot">
+      <button id="logout" type="button" class="btn-text dlg-logout"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#lock"/></svg>ログアウト</button>
+      <button id="dismiss-options" type="button" class="btn btn-secondary">閉じる</button>
+      <button type="button" class="btn btn-primary" id="apply-options">この条件で表示する</button>
     </div>
   </dialog>
 
@@ -299,14 +345,17 @@
   </dialog>
 
   <dialog id="abstract-dialog" class="dlg abstract-dialog dlg-wide" aria-labelledby="abstract-heading">
-    <div class="dialog-card abstract-dialog-card">
-      <div class="dialog-heading dialog-heading-sticky">
-        <h2 id="abstract-heading">要旨の原文・日本語対訳</h2>
-        <button id="close-abstract" type="button" class="btn-icon" aria-label="閉じる"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#x"/></svg></button>
-      </div>
+    <div class="dlg__head">
+      <h2 id="abstract-heading">要旨対訳　<span class="small muted" id="abstract-key"></span></h2>
+      <button id="close-abstract" type="button" class="btn-icon" aria-label="閉じる"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#x"/></svg></button>
+    </div>
+    <div class="dlg__body stack">
       <div class="target-mini" id="abstract-paper"></div>
-      <p class="dialog-help">日本語は参考訳です。判断では英語原文と原資料を優先してください。</p>
       <div id="abstract-content" class="abs" aria-live="polite"></div>
+    </div>
+    <div class="dlg__foot">
+      <a id="abstract-original" class="btn btn-secondary" rel="noopener noreferrer" target="_blank" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#external"/></svg>原典を開く（別タブ）</a>
+      <button id="dismiss-abstract" type="button" class="btn btn-primary">閉じる</button>
     </div>
   </dialog>
 

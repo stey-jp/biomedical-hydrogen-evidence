@@ -32,7 +32,6 @@
 <main id="main" tabindex="-1">
 
     <section class="hero" aria-labelledby="page-title">
-      <svg class="hero__wave" viewBox="0 0 1440 44" preserveAspectRatio="none" aria-hidden="true"><path d="M0 24C220 6 470 2 720 18s520 30 720 6V44H0z" fill="currentColor"/></svg>
       <svg class="hero__bubbles" viewBox="0 0 220 180" aria-hidden="true">
         <circle cx="150" cy="80" r="46" fill="#fff" fill-opacity=".7" stroke="#8CCAF7" stroke-width="3"/>
         <circle cx="70" cy="128" r="26" fill="#fff" fill-opacity=".7" stroke="#8CCAF7" stroke-width="3"/>
@@ -53,7 +52,7 @@
           <p class="help" id="q-help">病名・研究方法・著者名などを、空白で区切って入力できます。</p>
           <div class="examples">
             <span class="examples__label" id="ex-label">検索例</span>
-            <ul aria-labelledby="ex-label"><li><button type="button" class="chip-ex example">水素吸入 睡眠</button></li><li><button type="button" class="chip-ex example">水素水</button></li><li><button type="button" class="chip-ex example">認知症</button></li><li><button type="button" class="chip-ex example">ヒト RCT</button></li></ul>
+            <ul aria-labelledby="ex-label"><li><button type="button" class="chip-ex example">水素吸入 睡眠</button></li><li><button type="button" class="chip-ex example">水素水</button></li><li><button type="button" class="chip-ex example">動物実験</button></li><li><button type="button" class="chip-ex example">総説</button></li></ul>
           </div>
           <div class="filters">
             <button type="button" class="filters-toggle" id="filters-toggle" aria-expanded="false" aria-controls="filters-body">
@@ -101,7 +100,13 @@
         <div class="results-head">
           <h2 class="h-sec accent-line" id="results-title">検索結果</h2>
           <p class="results-status" id="result-status" role="status" aria-live="polite"></p>
-          <span class="small">発行年が新しい順</span>
+          <div class="sort">
+            <label class="small" id="sort-label" for="sort">並び順</label>
+            <select class="select" id="sort">
+              <option value="new">発行年が新しい順</option>
+              <option value="old">発行年が古い順</option>
+            </select>
+          </div>
         </div>
         <div class="result-list" id="results"></div>
         <button type="button" class="btn btn-secondary" id="load-more" hidden>さらに表示</button>

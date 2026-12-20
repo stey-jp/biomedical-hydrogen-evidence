@@ -17,11 +17,29 @@ const fields = {
   condition: "疾患・状態", authorId: "著者", yearFrom: "開始年", yearTo: "終了年",
   humanVerifiedOnly: "人が確認済みのみ",
 };
+// These two Japanese examples use the existing index terms.
+const exampleTerms = new Map([["動物実験", "animal"], ["総説", "review"]]);
+const sort = byId("sort");
+sort.value = history.state?.sort || "new";
+
+function orderResults() {
+  const direction = sort.value === "old" ? 1 : -1;
+  const cards = [...results.querySelectorAll("article")];
+  cards.sort((a, b) => direction * (a.dataset.year - b.dataset.year));
+  if (cards.length) results.prepend(...cards);
+}
+
+sort.onchange = () => {
+  history.replaceState({ ...history.state, sort: sort.value }, "");
+  orderResults();
+};
+
 let nextCursor;
 let lastParams;
 
 function renderCard(study) {
   const article = element("article", { className: "result" });
+  article.dataset.year = study.publicationYear;
   article.id = "study-" + study.publicId;
   const heading = element("h3", { className: "result__title en" });
   heading.lang = "en";
@@ -87,8 +105,8 @@ function clearFilters() {
   focusOn(toggle);
 }
 
-function active() {
-  return [...params()].filter(([name]) => Object.hasOwn(fields, name)).map(([key, value]) => {
+function active(data = params()) {
+  return [...data].filter(([name]) => Object.hasOwn(fields, name)).map(([key, value]) => {
     const selected = form.elements.namedItem(key)?.selectedOptions?.[0];
     const description = selected?.textContent || label(value);
     return [key, fields[key] + (key === "humanVerifiedOnly" ? "" : "：" + description)];
@@ -133,13 +151,17 @@ async function search({ append = false, restore = false, move = false } = {}) {
   else {
     nextCursor = null;
     lastParams = data.toString();
-    if (!restore) history.replaceState({ filters: lastParams }, "");
+    if (!restore) history.replaceState({ filters: lastParams, sort: sort.value }, "");
     results.replaceChildren(...Array.from({ length: 3 }, () => {
       const box = element("div", { className: "result" });
-      box.append(element("span", { className: "skeleton" }), element("span", { className: "skeleton" }));
+      box.setAttribute("aria-hidden", "true");
+      for (let i = 0; i < 4; i++) box.append(element("span", { className: "skeleton" }));
       return box;
     }));
   }
+  const conditions = active(data);
+  const keyword = data.get("query");
+  if (exampleTerms.has(keyword)) data.set("query", exampleTerms.get(keyword));
   const signal = startRequest();
   status.textContent = "検索しています…";
   more.hidden = true;
@@ -155,15 +177,20 @@ async function search({ append = false, restore = false, move = false } = {}) {
     nextCursor = payload.pagination.nextCursor;
     more.hidden = !nextCursor;
     const count = results.childElementCount;
-    status.textContent = count + "件を表示";
+    byId("sort-label").textContent = nextCursor ? "表示中の並び順" : "並び順";
+    if (sort.value === "old") orderResults();
+    const terms = [keyword && `キーワード「${keyword}」`, ...conditions.map(([, text]) => text)];
+    status.replaceChildren(element("b", { text: terms.filter(Boolean).join("・") || "すべての研究" }),
+      count ? `　${count}件${nextCursor ? "を表示" : ""}` : " に合う研究は 0件 です");
     if (!count) {
-      const preparing = !data.has("query") && !active().length;
+      const preparing = !keyword && !conditions.length;
+      if (preparing) status.textContent = "検索の準備中です";
       results.append(preparing
-        ? stateBox("公開できる研究を準備中です", "研究が公開されるまでお待ちください。", "clock",
+        ? stateBox("検索の準備をしています", "現在、公開できる研究を準備しています。しばらくしてから、もう一度お試しください。", "clock",
           [action("もう一度読み込む", () => search({ move: true }), "btn btn-secondary", "refresh")])
-        : stateBox("該当する研究が見つかりませんでした", "条件を減らすか、キーワードを変えてお試しください。", "search", [
-          action("条件を減らす", () => expand(true)),
-          action("キーワードを消す", () => { query.value = ""; focusOn(query); search(); }, "btn-text"),
+        : stateBox("条件に合う研究は見つかりませんでした", "キーワードを短くするか、絞り込み条件を減らしてお試しください。", "search", [
+          ...(conditions.length ? [action("絞り込み条件をすべて解除", clearFilters, "btn btn-secondary", "x")] : []),
+          ...(keyword ? [action("キーワードを消して探す", () => { query.value = ""; focusOn(query); search(); }, "btn btn-secondary", "search")] : []),
         ]));
     }
     if (restore && nextCursor && count < history.state?.count && items.length) return search({ restore, append: true });
@@ -172,7 +199,7 @@ async function search({ append = false, restore = false, move = false } = {}) {
   } catch (error) {
     if (signal.aborted) return;
     if (!append) results.replaceChildren();
-    status.textContent = "検索エラー";
+    status.textContent = "検索結果を読み込めませんでした";
     results.append(stateBox("検索結果を取得できませんでした", error.message, "cloud-off", [
       action("再試行する", event => {
         event.currentTarget.closest(".state").remove();
@@ -224,7 +251,11 @@ panel.onkeydown = event => {
 };
 panel.oninput = paintChips;
 panel.querySelector("[data-clear]").onclick = clearFilters;
-form.onsubmit = event => { event.preventDefault(); search({ move: true }); };
+form.onsubmit = event => {
+  event.preventDefault();
+  if (!panel.hidden) expand(false);
+  search({ move: true });
+};
 document.querySelectorAll(".example").forEach(button => {
   button.onclick = () => { query.value = button.textContent; search({ move: true }); };
 });

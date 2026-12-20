@@ -36,6 +36,14 @@ export function initNavi({ api, openDialog, closeDialog, sourceLink, reviewerVal
   let selected, returnTarget, preview, revoking;
   let saving = false;
 
+  const flow = el("navi-flow");
+  flow.replaceChildren(...steps.map((stepName, index) => {
+    const item = text("li", "");
+    item.append(text("span", `${index + 1} ${stepName}`));
+    if (index < steps.length - 1) item.append(icon("chev-right"));
+    return item;
+  }));
+
   function section(publishing) {
     el("review-app").hidden = publishing;
     el("navi").hidden = !publishing;
@@ -53,7 +61,14 @@ export function initNavi({ api, openDialog, closeDialog, sourceLink, reviewerVal
     for (const input of el("navi").querySelectorAll("[aria-invalid]")) input.removeAttribute("aria-invalid");
     document.title = title + " · Candidate Review";
     heading.textContent = title;
+    heading.parentElement.hidden = id === "done";
+    flow.hidden = id !== "directory";
+    el("navi-brand").textContent = current ? "掲載審査　" + selected.candidateKey : "水素論文ナビ";
     el("navi-lead").textContent = lead;
+    el("navi-lead").hidden = Boolean(current);
+    if (id === "edit") el("navi-fields").prepend(errors);
+    else if (id === "confirm") el("summary").before(errors);
+    else notice.before(errors);
     el("navi-back").closest("nav").hidden = id === "directory" || id === "done";
     el("breadcrumb").textContent = current ? selected.candidateKey + " の掲載審査" : title;
     el("steps").hidden = el("step-now").hidden = !current;
@@ -70,7 +85,7 @@ export function initNavi({ api, openDialog, closeDialog, sourceLink, reviewerVal
         return li;
       }));
     }
-    focusOn(heading, false);
+    focusOn(id === "done" ? el("navi-done").querySelector("h1") : heading, false);
     window.scrollTo(0, 0);
   }
 
@@ -95,7 +110,7 @@ export function initNavi({ api, openDialog, closeDialog, sourceLink, reviewerVal
 
   function directory() {
     view("directory", "掲載管理",
-      "採用された候補から、書誌と分類を公開する論文を選びます。参考訳と要旨は公開しません。");
+      "候補レビューで「採用」した論文から、水素論文ナビに公開するものを審査します。公開APIに渡るのは、ここで掲載を承認した論文の書誌と分類だけです。");
   }
 
   function backToList() {
@@ -140,9 +155,10 @@ export function initNavi({ api, openDialog, closeDialog, sourceLink, reviewerVal
     const info = text("div", "");
     const meta = text("div", "", "pub-meta");
     meta.append(text("span", active ? "掲載中" : "審査待ち", active ? "badge badge-live" : "badge badge-wait"),
-      text("span", row.publicationYear, "small muted"));
-    info.append(meta, titleFor(row, "pub-title"), titles.render(row, "日本語参考訳（管理画面のみ）"),
-      text("p", "出典　" + [row.journal, row.source].filter(Boolean).join(" ／ "), "pub-source"));
+      text("span", row.candidateKey + "　" + row.publicationYear + "年", "small muted"));
+    const source = text("p", "", "pub-source");
+    source.append(text("span", "出典", "k-label"), [row.journal, row.source].filter(Boolean).join(" ／ "));
+    info.append(meta, titleFor(row, "pub-title"), titles.render(row, "日本語参考訳　DeepL・管理画面のみ"), source);
     const tools = text("div", "", "pub-item__actions");
     const links = text("div", "", "tool-links");
     if (safeHttpUrl(row.source)) links.append(sourceLink("原典を開く", row.source), abstractButton(row));
@@ -185,7 +201,14 @@ export function initNavi({ api, openDialog, closeDialog, sourceLink, reviewerVal
     }
     if (message) {
       notice.className = "result-panel is-danger";
-      notice.replaceChildren(text("h2", message), text("p", "ナビの検索と詳細から非表示になりました。再掲載には審査が必要です。"));
+      const title = text("h2", message);
+      title.prepend(icon("ban"));
+      notice.replaceChildren(title, text("p", "ナビの検索と詳細から非表示になりました。再掲載には審査が必要です。"),
+        action("審査待ちの一覧を見る", () => {
+          status = "pending";
+          el("navi-query").value = "";
+          openList();
+        }, "btn btn-secondary"));
       notice.hidden = false;
       focusOn(notice);
     }
@@ -224,10 +247,14 @@ export function initNavi({ api, openDialog, closeDialog, sourceLink, reviewerVal
     }
     const paper = el("navi-paper");
     const sources = row.sources.map(item => [item.provider, rightsLabels[item.rights] ?? rightsLabels.unknown, item.license].filter(Boolean).join(" ／ "));
-    paper.replaceChildren(text("p", "審査する論文", "k-label"), titleFor(row, "bib-title"),
+    paper.replaceChildren(text("h2", "書誌と原典"), text("p", "英語原題", "k-label"), titleFor(row, "bib-title"),
       titles.render(row, "日本語参考訳（管理画面のみ）"),
       facts([["発行年", row.publicationYear], ["掲載誌", row.journal], ["収集元", sources.join("、")]]));
-    if (safeHttpUrl(row.source)) paper.append(sourceLink("原典を開く", row.source));
+    if (safeHttpUrl(row.source)) {
+      const link = sourceLink("原典を開く（別タブ）", row.source);
+      link.className = "btn btn-secondary btn-sm";
+      paper.append(link);
+    }
     displayAbstract(row, inline);
     navigate(1);
   }
@@ -240,7 +267,8 @@ export function initNavi({ api, openDialog, closeDialog, sourceLink, reviewerVal
     preview = null;
     el("rights").hidden = index !== 1;
     el("classify").hidden = index !== 2;
-    el("step-next").textContent = index === 1 ? "分類へ進む" : "公開内容を確認する";
+    el("step-back").replaceChildren(icon("arrow-left"), index === 1 ? "一覧に戻る" : "前の手順に戻る");
+    el("step-next").replaceChildren(index === 1 ? "分類の入力へ進む" : "公開内容のプレビューへ", icon("chev-right"));
     view("edit", index === 1 ? "原典と再掲載条件の確認" : "分類の入力", index === 1 ? "原典を開いて、書誌と再掲載の条件を確認してください。"
       : "原典で確認できた項目だけを選びます。判断できない項目は未指定にしてください。", index);
   }
@@ -266,7 +294,7 @@ export function initNavi({ api, openDialog, closeDialog, sourceLink, reviewerVal
       return item;
     }));
     el("to-confirm").hidden = active;
-    el("edit-fields").textContent = active ? "一覧に戻る" : "分類を修正する";
+    el("edit-fields").replaceChildren(icon("arrow-left"), active ? "一覧に戻る" : "分類を修正する");
     view("preview", active ? "掲載中の公開内容" : "公開内容のプレビュー", "公開される項目と、管理画面にだけ表示される情報を確認してください。", active ? 0 : 3);
   }
 
@@ -316,12 +344,21 @@ export function initNavi({ api, openDialog, closeDialog, sourceLink, reviewerVal
 
   el("to-confirm").onclick = () => {
     const { data } = preview;
-    const summary = el("summary");
-    summary.replaceChildren(titleFor(data, "bib-title"), facts([
-      ["再掲載条件", edit.elements.license.selectedOptions[0].text], ["審査担当者", el("draft-reviewer").value],
-    ]), action("原典と再掲載条件を修正", () => navigate(1), "btn-text"),
-    facts(classificationFields(data), String),
-    action("分類を修正", () => navigate(2), "btn-text"), action("公開内容を確認", () => navigate(3), "btn-text"));
+    const target = text("div", data.title, "en");
+    target.append(text("p", [selected.candidateKey, data.journal, data.publicationYear].filter(Boolean).join(" ／ "), "small muted"));
+    function editable(value, index, label = "修正") {
+      const line = text("span", value + "　");
+      line.append(action(label, () => navigate(index), "btn-text"));
+      return line;
+    }
+    const fields = [
+      ["対象", target],
+      ["再掲載条件", editable(edit.elements.license.selectedOptions[0].text, 1)],
+      ["分類", editable(classificationFields(data).map(([, value]) => value).join("・") || "未指定", 2)],
+      ["公開する範囲", editable("書誌・分類・原典へのリンク（参考訳と要旨は公開しません）", 3, "確認")],
+    ];
+    if (!el("environment").hidden) fields.push(["反映先", "ステージング　本番には反映されません"]);
+    el("summary").replaceChildren(facts(fields, String));
     view("confirm", "掲載の承認", "内容を確認し、掲載を承認してください。この操作は記録されます。", 4);
   };
 
@@ -354,14 +391,24 @@ export function initNavi({ api, openDialog, closeDialog, sourceLink, reviewerVal
       approved.lang = "en";
       clearAbstract(inline);
       selected = preview = returnTarget = null;
-      const title = text("h2", "水素論文ナビへの掲載を承認しました");
+      const title = text("h1", "掲載を承認しました");
       title.prepend(icon("check"));
-      el("navi-done").replaceChildren(title, approved, text("p", "書誌と分類をナビの検索と詳細に反映しました。参考訳と要旨は公開されません。"),
-        text("p", "公開ID　" + result.publicId, "small"), action("掲載中の一覧を見る", () => {
-          status = "active";
-          el("navi-query").value = "";
-          openList();
-        }));
+      const actions = text("div", "", "actions");
+      const showList = () => {
+        status = "active";
+        el("navi-query").value = "";
+        openList();
+      };
+      actions.append(action("掲載中の一覧に戻る", showList, "btn btn-primary"),
+        action("公開内容を見る", () => {
+          selected = verified.data;
+          project(verified.data, true);
+        }, "btn btn-secondary", "eye"));
+      const details = [["公開ID", result.publicId], ["承認者", reviewer]];
+      if (!el("environment").hidden) details.push(["反映先", "ステージング　本番には反映されません"]);
+      el("navi-done").replaceChildren(title, approved,
+        text("p", "水素論文ナビの検索と詳細に書誌と分類を反映しました。参考訳と要旨は公開されません。"),
+        facts(details, String), actions, text("p", "掲載を取り消す場合は、掲載中の一覧から手続きしてください。", "help"));
       view("done", "掲載審査の結果", "");
     } catch (error) {
       report(error.message);
@@ -415,8 +462,10 @@ export function initNavi({ api, openDialog, closeDialog, sourceLink, reviewerVal
     for (const field of revoke.querySelectorAll("[aria-invalid]")) field.removeAttribute("aria-invalid");
     el("revoker").value = reviewerValue();
     el("revoke-error").textContent = "";
-    el("revoke-target").replaceChildren(text("p", "掲載を取り消す論文", "k-label"), titleFor(row, "t"),
-      text("p", [row.publicationYear, row.journal, row.publicId].join(" ／ "), "small"));
+    const info = text("p", [row.publicationYear, row.journal].join(" ／ "), "small");
+    info.prepend(text("span", "掲載中", "badge badge-live"));
+    el("revoke-target").replaceChildren(text("p", "取り消す論文", "k-label"), text("p", row.publicId, "small muted"),
+      titleFor(row, "t"), info);
     openDialog(revoke);
     prepareRevoke();
   }
@@ -436,7 +485,12 @@ export function initNavi({ api, openDialog, closeDialog, sourceLink, reviewerVal
       [!el("revoke-reason").value.trim(), "revoke-reason", "取り消し理由を入力してください。"],
       [!el("revoke-check").checked, "revoke-check", "確認欄にチェックしてください。"],
     ].filter(([invalid]) => invalid);
-    error.textContent = missing.map(([, , message]) => message).join(" ");
+    error.replaceChildren();
+    if (missing.length) {
+      const title = text("h2", "まだ取り消していません");
+      title.prepend(icon("alert-circle"));
+      error.append(title, text("p", missing.map(([, , message]) => message).join(" ")));
+    }
     for (const id of ["revoker", "revoke-reason", "revoke-check"]) el(id).removeAttribute("aria-invalid");
     for (const [, id] of missing) el(id).setAttribute("aria-invalid", "true");
     if (missing.length) return focusOn(error);
@@ -477,7 +531,7 @@ export function initNavi({ api, openDialog, closeDialog, sourceLink, reviewerVal
   search.onsubmit = event => { event.preventDefault(); load(); };
   el("navi-back").onclick = () => returnTarget ? backToList() : openList();
   el("step-back").onclick = () => navigate(step - 1);
-  el("edit-fields").onclick = () => navigate(selected.publicId ? 0 : 2);
+  el("edit-fields").onclick = () => el("to-confirm").hidden ? el("navi-back").click() : navigate(2);
   el("return-preview").onclick = () => navigate(3);
   el("navi-open").onclick = openList;
   el("review-open").onclick = () => {
