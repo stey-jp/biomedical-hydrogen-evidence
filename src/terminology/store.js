@@ -67,11 +67,12 @@ export async function dictionary(db, language = "ja") {
       .all();
     return exact.results.map((row) => row.id);
   }
-  async function lookup(query, selected, prefix) {
+  async function lookup(query, selected, prefix, alias) {
     const terms = selected.flatMap((g) => g.terms);
     const ids = terms.flatMap(termIds);
     const words = query.split(/[\s+＋、,]+/u).filter(Boolean);
     const phrases = new Set([key(query)]);
+    if (alias) phrases.add(alias);
     for (let start = 0; start < Math.min(24, words.length); start++) {
       for (let n = 1; n <= 8 && n <= words.length - start; n++)
         phrases.add(key(words.slice(start, start + n).join(" ")));

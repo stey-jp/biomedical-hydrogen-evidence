@@ -13,7 +13,7 @@ const input = {
   freeFullText: true, hasAbstract: true, speciesType: "human", administrationRoute: "bath", condition: "認知症", studyDesign: "case_report",
 };
 
-async function setup(t) {
+async function setup(t, everyday = false) {
   const { db, binding } = testDatabase(t);
   db.exec(`INSERT INTO discovery_runs (id,public_id,protocol_version,status,sources_json,max_results_per_query,started_at)
       VALUES(1,'synthetic','test only','imported','[]',1,'2026');
@@ -26,14 +26,19 @@ async function setup(t) {
   const terms = testDatabase(t);
   terms.db.exec(await readFile("migrations-terms/0001_dictionary.sql", "utf8"));
   const version = "abc1234567890000";
-  const rules = { concepts: [], combinations: {}, connectors: [], sets: [], sides: {}, fixed: [], ambiguous: [] };
+  const rules = everyday ? JSON.parse(await readFile("config/terminology/everyday.json", "utf8"))
+    : { concepts: [], combinations: {}, connectors: [], sets: [], sides: {}, fixed: [], ambiguous: [] };
   terms.db.prepare("INSERT INTO dictionary_versions(version,sources,rules,validated) VALUES (?, '[]', ?, 1)")
     .run(version, JSON.stringify(rules));
   terms.db.prepare("INSERT INTO dictionary_active VALUES(1,?)").run(version);
-  for (const id of ["dementia", "diabetes"]) {
+  for (const id of everyday ? ["cancer"] : ["dementia", "diabetes"]) {
     const names = [{ text: id, type: "preferred", locale: "en" }];
     terms.db.prepare("INSERT INTO concepts VALUES(?,?,'disease',?)").run(version, id, JSON.stringify({ kind: "disease", names, id }));
     terms.db.prepare("INSERT INTO term_pages VALUES(?,?,1,?)").run(version, id, JSON.stringify({ [" " + id]: [[id]] }));
+  }
+  for (const c of rules.concepts) {
+    const names = [c.ja, c.reading, ...c.aliases].map(text => ({ text, type: "preferred", locale: "ja" }));
+    terms.db.prepare("INSERT INTO concepts VALUES(?,?,?,?)").run(version, c.id, c.kind, JSON.stringify({ ...c, names }));
   }
   const env = {
     TERMS: terms.binding,
@@ -58,6 +63,55 @@ async function setup(t) {
   }
   return { db, request, json, preview };
 }
+
+test("symptom completion preserves body, side and replacement range without interpreting fragments or negations", async t => {
+  const { json } = await setup(t, true);
+  const suggest = async query => (await json("/api/v1/suggest", { query })).data;
+  assert.ok((await suggest("症状")).every(item => item.kind === "symptom"));
+  for (const [query, label] of [["手が", "手のしびれ"], ["手がしび", "手のしびれ"],
+    ["手に痺", "手のしびれ"], ["足がむく", "足のむくみ"], ["膝が痛", "膝の痛み"]]) {
+    assert.equal((await suggest(query))[0].label, label);
+  }
+  const [left] = await suggest("🍀 水素水 左手がしび");
+  assert.equal(left.label, "左手のしびれ");
+  assert.deepEqual(left.replaceRange, { start: 7, end: 12 });
+  assert.equal(left.group.terms[0].side, "left");
+  const [both] = await suggest("手足がしび");
+  assert.equal(both.group.mode, "any");
+  assert.deepEqual(both.group.terms.map(t => t.bodyPartId), ["b-hand", "b-foot"]);
+  for (const query of ["手がしび", "手がしびれない", "手が痺れません", "手がしびれる以外"]) {
+    const parsed = await json("/api/v1/normalize", { query });
+    assert.deepEqual(parsed.groups, []);
+    assert.equal(parsed.remainingQuery, query);
+  }
+});
+
+test("approved symptom cards match spoken variants and selections, unavailable coverage is not a match", async t => {
+  const { json, preview } = await setup(t, true);
+  const path = navi + "search";
+  const approved = await json(admin + "decision", await preview({ ...input, condition: "がん" }));
+  const [cancer] = (await json("/api/v1/suggest", { query: "がん" })).data;
+  assert.equal(cancer.label, "がん");
+  assert.equal((await json(path, { groups: [cancer.group] })).data[0].publicId, approved.publicId);
+  const noIndex = await json(path, { query: "手がしびれる" });
+  assert.deepEqual(noIndex.data, []);
+  assert.deepEqual(noIndex.meta.unindexedSymptoms, ["手のしびれ"]);
+  const { publicId } = await json(admin + "decision", await preview({
+    ...input, candidateKey: "other-key", condition: "手のしびれ", license: "cc0",
+  }));
+  for (const query of ["手がしびれる", "手が痺れる", "手がしびれます", "手が痺れています", "手がしびれる症状", "手にしびれがある"]) {
+    const [item] = (await json("/api/v1/suggest", { query })).data;
+    assert.equal(item.label, "手のしびれ");
+    for (const params of [{ query }, { groups: [item.group] }]) {
+      const page = await json(path, params);
+      assert.deepEqual(page.data.map(row => row.publicId), [publicId]);
+      assert.equal(page.meta.unindexedSymptoms, undefined);
+    }
+  }
+  for (const query of ["足がしびれる", "左手がしびれる", "手がしびれる 水素水"]) {
+    assert.deepEqual((await json(path, { query })).data, []);
+  }
+});
 
 test("private queue requires auth, same-origin, include, redistribution and exact confirmation", async t => {
   const { request, json, preview } = await setup(t);

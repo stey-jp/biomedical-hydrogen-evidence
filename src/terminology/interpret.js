@@ -1,6 +1,7 @@
 import { key } from "./key.js";
 import { Conflict, groups as groupSchema, parse } from "./schema.js";
 import { termIds } from "./store.js";
+import { conditionAlias } from "../search/normalize.js";
 
 const group = (...terms) => ({ mode: terms.length > 1 ? "any" : "all", terms });
 const single = (c) => ({ [c.kind + "Id"]: c.id });
@@ -54,6 +55,18 @@ function vocabulary(dict) {
       suggestOnly: c.names.filter((n) => n.type === "unverified").map((n) => key(n.text)),
     });
   }
+  // Expand only affirmative forms of known words, never strip arbitrary verb endings.
+  for (const c of items.values()) {
+    if (c.kind !== "symptom") continue;
+    for (const word of new Set(c.forms)) {
+      if (word === "しびれ" || word === "痺れ") {
+        for (const suffix of ["る", "た", "てる", "ている", "ます", "ています", "てます", "がある", "があります"])
+          c.forms.push(word + suffix);
+      } else if (word === "むくむ") {
+        c.forms.push("むくんだ", "むくんでいる", "むくんでいます", "むくみます");
+      } else if (word.endsWith("い")) c.forms.push(word + "です");
+    }
+  }
   return items;
 }
 
@@ -67,6 +80,11 @@ export function labelFor(t, items, lang, rules) {
   if (!s || !b) return prefix + (s || b);
   if (lang === "ja") return prefix + (fixed?.ja ?? (t.bodyPartId === "b-foot" ? "足" : b) + "の" + s);
   return prefix + b + (lang === "en" ? " " : "") + s;
+}
+
+export function symptomLabels(dict, terms) {
+  const items = vocabulary(dict);
+  return [...new Set(terms.filter(t => t.symptomId).map(t => labelFor(t, items, dict.language, dict.rules)))];
 }
 
 function grammar(dict, items) {
@@ -96,7 +114,20 @@ function grammar(dict, items) {
   }
   const options = (text) => [...(lexicon.get(text)?.values() ?? [])];
   const ambiguous = (text) => rules.ambiguous.find((a) => a.forms.some((x) => key(x) === text));
-  function resolve(text) {
+  function* splits(rest) {
+    for (let i = rest.length - 1; i > 0; i--) {
+      const left = rest.slice(0, i).trim();
+      const set = rules.sets.find((a) => a.forms.map(key).includes(left));
+      const first = options(left).filter((c) => c.kind !== "disease");
+      if (!first.length && !set) continue;
+      let right = rest.slice(i).trim();
+      const join = connectors.find((x) => right.startsWith(x));
+      if (join) right = right.slice(join.length).trim();
+      const parts = set?.parts ?? first.filter((c) => c.kind === "bodyPart").map((c) => c.id);
+      yield { first, parts, right };
+    }
+  }
+  function resolve(text, allowSuffix = true) {
     const forced = ambiguous(text);
     if (forced) return { choices: forced.options.map((id) => group(single(items.get(id)))) };
     const [rest, side] = splitSide(text);
@@ -108,21 +139,17 @@ function grammar(dict, items) {
       const choices = exact.map((c) => group(single(c)));
       return choices.length === 1 ? { value: choices[0] } : { choices };
     }
+    if (allowSuffix && text.endsWith("症状") && text.length > 2) {
+      const base = resolve(text.slice(0, -2).trim(), false);
+      if (base?.value?.terms.every(t => t.symptomId)) return base;
+    }
     if (side) {
       const specific = options(rest).filter((c) => c.kind !== "disease");
       if (specific.length === 1) return { value: group(lateral(single(specific[0]))) };
     }
-    for (let i = rest.length - 1; i > 0; i--) {
-      const left = rest.slice(0, i).trim();
-      const set = rules.sets.find((a) => a.forms.map(key).includes(left));
-      const first = options(left).filter((c) => c.kind !== "disease");
-      if (!first.length && !set) continue;
-      let right = rest.slice(i).trim();
-      const join = connectors.find((x) => right.startsWith(x));
-      if (join) right = right.slice(join.length).trim();
+    for (const { first, parts, right } of splits(rest)) {
       const [last, otherSide] = splitSide(right);
       if (side && otherSide && side !== otherSide) continue;
-      const parts = set?.parts ?? first.filter((c) => c.kind === "bodyPart").map((c) => c.id);
       const second = options(last);
       const tricky = ambiguous(last);
       if (tricky && parts.length) {
@@ -145,7 +172,17 @@ function grammar(dict, items) {
     }
     return null;
   }
-  return { resolve, splitSide, permitted };
+  // Completion never turns a partial input into a search condition.
+  function completeSymptoms(prefix) {
+    for (const { parts, right } of splits(prefix)) {
+      if (!parts.length) continue;
+      const matches = Object.keys(rules.combinations).filter(id =>
+        parts.every(part => permitted(id, part)) && items.get(id).forms.some(word => word.startsWith(right)));
+      if (matches.length) return matches.map(id => parts.map(bodyPartId => ({ symptomId: id, bodyPartId })));
+    }
+    return [];
+  }
+  return { resolve, splitSide, permitted, completeSymptoms };
 }
 
 function analyze(pieces, selected, grammar) {
@@ -199,13 +236,13 @@ function suggestions(dict, items, grammar, piece, hits, selected) {
   const label = (t) => labelFor(t, items, lang, dict.rules);
   const [prefix, side] = grammar.splitSide(key(piece.text));
   const latest = hits.at(-1);
-  function offer(g, rank, range = piece.range, alias) {
+  function offer(g, rank, range = piece.range, alias, display) {
     const t = g.terms[0],
       c = items.get(termIds(t)[0]);
     const combination = g.terms.length > 1 || (t.bodyPartId && t.symptomId);
     const candidate = {
       kind: combination ? "combination" : c.kind,
-      label: g.terms.map(label).join(lang === "ja" ? " または " : " / "),
+      label: display ?? g.terms.map(label).join(lang === "ja" ? " または " : " / "),
       group: g,
       replaceRange: range,
     };
@@ -234,6 +271,20 @@ function suggestions(dict, items, grammar, piece, hits, selected) {
     }
   }
   const isSelected = (id) => selected.some((g) => g.terms.some((t) => termIds(t).includes(id)));
+  if (prefix === "症状" && !side) {
+    for (const c of dict.rules.concepts)
+      if (c.kind === "symptom" && !isSelected(c.id)) offer(group(single(c)), -2);
+    return [...list.values()].slice(0, 6).map(x => x.candidate);
+  }
+  for (const terms of grammar.completeSymptoms(prefix)) {
+    offer(group(...terms.map(t => side ? { ...t, side } : t)), 0);
+  }
+  const canonical = conditionAlias(prefix);
+  if (canonical && !side && !grammar.resolve(prefix)) {
+    const value = grammar.resolve(canonical)?.value;
+    if (value?.terms.length === 1 && !isSelected(termIds(value.terms[0])[0]))
+      offer(value, -2, piece.range, prefix, lang === "ja" ? piece.text : undefined);
+  }
   const matched = new Set();
   for (const c of items.values()) {
     if (side && c.kind === "disease") continue;
@@ -259,14 +310,8 @@ function suggestions(dict, items, grammar, piece, hits, selected) {
         .find((t) => t.symptomId === symptomId || t.bodyPartId === bodyPartId);
       const appliedSide = side ?? selectedTerm?.side;
       const term = { symptomId, bodyPartId, ...(appliedSide ? { side: appliedSide } : {}) };
-      const s = items.get(symptomId),
-        b = items.get(bodyPartId);
-      const direct =
-        prefix &&
-        (key(label({ ...term, side: undefined })).startsWith(prefix) ||
-          b.forms.some(
-            (x) => prefix.startsWith(x) && s.forms.some((y) => (x + "の" + y).startsWith(prefix)),
-          ));
+      const b = items.get(bodyPartId);
+      const direct = prefix && key(label({ ...term, side: undefined })).startsWith(prefix);
       const related = matched.has(symptomId) || matched.has(bodyPartId);
       if (!direct && !related && (prefix || !selectedTerm)) continue;
       if (!direct && !related && !isSelected(symptomId) && !isSelected(bodyPartId)) continue;
@@ -303,7 +348,8 @@ export async function interpret(dict, input, suggest = false) {
     const last = piece.text.match(/\S+$/u)[0];
     piece = { text: last, range: { start: piece.range.end - last.length, end: piece.range.end } };
   }
-  await dict.lookup(pieces.map((x) => x.text).join(" "), selected, suggest ? key(piece.text) : "");
+  const prefix = suggest ? key(piece.text) : "";
+  await dict.lookup(pieces.map((x) => x.text).join(" "), selected, prefix, conditionAlias(prefix));
   const items = vocabulary(dict);
   const rules = grammar(dict, items);
   const { ranges, ...result } = analyze(pieces, selected, rules);

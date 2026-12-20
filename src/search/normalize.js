@@ -29,6 +29,11 @@ const CONDITIONS = new Map([
   ["脳梗塞", "cerebral_infarction"], ["関節リウマチ", "rheumatoid_arthritis"],
 ]);
 
+// Use the same whole-word mapping for autocomplete and the public card index.
+export function conditionAlias(word) {
+  return CONDITIONS.get(word)?.replaceAll("_", " ");
+}
+
 const STOP_WORDS = new Set([
   "and", "about", "study", "studies", "research", "with", "for", "of", "the",
   "と", "の", "に", "を", "で", "関する", "研究",

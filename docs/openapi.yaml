@@ -614,6 +614,12 @@ components:
             dictionaryVersion: { type: string }
             coverage: { enum: [complete, partial, unavailable] }
             corpusState: { enum: [ready, empty] }
+            unindexedSymptoms:
+              description: Recognized symptom labels when published cards have no indexed symptoms. Not study matches.
+              type: array
+              minItems: 1
+              maxItems: 12
+              items: { type: string }
     SearchInput:
       $ref: '#/components/schemas/SearchFields'
       unevaluatedProperties: false

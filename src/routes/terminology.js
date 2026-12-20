@@ -1,5 +1,5 @@
 import { dictionary } from "../terminology/store.js";
-import { approvedConditions, interpret, labelFor } from "../terminology/interpret.js";
+import { approvedConditions, interpret, labelFor, symptomLabels } from "../terminology/interpret.js";
 import { authorInput, Conflict, input, naviSearch, parse, search } from "../terminology/schema.js";
 import { jsonBody } from "../utils/json-body.js";
 import { NotFoundError, ValidationError } from "../utils/validation.js";
@@ -62,6 +62,10 @@ async function searchPage(db, dict, data, navi) {
   const coverage = page.preparing ? "unavailable" : !structured ? "complete" : known ? "partial" : "unavailable";
   if (coverage !== "complete") relaxations.push("keywordSearch");
   const meta = { ...dict.meta, coverage, corpusState: page.preparing ? "empty" : "ready", relaxations };
+  if (navi && !page.preparing && coverage === "unavailable" && requested.some(t => t.symptomId)
+      && ![...index.values()].some(t => t.symptomId)) {
+    meta.unindexedSymptoms = symptomLabels(dict, requested);
+  }
   if (navi) return { ...page, meta };
   const summaries = page.data.map(card => {
     const term = index.get(card.condition?.value);
