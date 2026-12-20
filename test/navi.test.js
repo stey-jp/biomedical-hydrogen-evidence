@@ -84,6 +84,9 @@ test("one approval gates search, direct access, facets and stable pagination unt
   const proof = await preview();
   const { publicId } = await json(admin + "decision", proof);
   assert.equal((await request(admin + "decision", proof)).status, 409);
+  const queue = await json(admin + "candidates?status=active");
+  assert.deepEqual(queue.counts, { active: 1, pending: 2 });
+  assert.equal(queue.data[0].publicId, publicId);
   const path = navi + "studies/" + publicId;
   const { data } = await json(path);
   assert.equal(data.naviApproved, true);

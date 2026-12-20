@@ -39,3 +39,6 @@ EXPLAIN QUERY PLAN SELECT p.card FROM navi_search
 EXPLAIN QUERY PLAN SELECT c.candidate_key,p.public_id FROM study_candidates c
  LEFT JOIN navi_publications p ON p.candidate_id=c.id
  WHERE c.review_status='include' ORDER BY c.publication_year DESC,c.id DESC LIMIT 21;
+EXPLAIN QUERY PLAN SELECT
+  (SELECT count(*) FROM study_candidates WHERE review_status='include') AS included,
+  (SELECT count(*) FROM navi_publications) AS active;

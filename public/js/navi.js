@@ -1,4 +1,8 @@
 export function initNavi({ api, openDialog, closeDialog, sourceLink, reviewerValue, text }) {
+  const rightsLabels = {
+    unknown: "利用条件未確認", restricted: "利用制限あり", cc_by_nc: "CC BY-NC（非営利限定）",
+    public_domain: "パブリックドメイン", cc_by: "CC BY", cc0: "CC0",
+  };
   const el = id => document.getElementById("navi-" + id);
   const dialog = el("dialog");
   const search = el("search"), list = el("list"), edit = el("edit"), confirm = el("confirm");
@@ -38,7 +42,7 @@ export function initNavi({ api, openDialog, closeDialog, sourceLink, reviewerVal
     el("preview").textContent = row.publicId ? "取り消す内容を確認する" : "掲載内容を確認する";
     const paper = citation(row);
     for (const item of row.sources) {
-      paper.append(text("p", [item.provider, item.rights, item.license].filter(Boolean).join(" · "), "dialog-help"));
+      paper.append(text("p", [item.provider, rightsLabels[item.rights] || "利用条件未確認", item.license].filter(Boolean).join(" · "), "dialog-help"));
     }
     el("paper").replaceChildren(paper);
     view(edit);
@@ -48,12 +52,14 @@ export function initNavi({ api, openDialog, closeDialog, sourceLink, reviewerVal
     const version = ++generation;
     offset = start;
     list.replaceChildren();
+    el("counts").textContent = "";
     view(search, "読込中…");
     const params = new URLSearchParams(new FormData(search));
     params.set("offset", offset);
     try {
       const page = await api(base + "candidates?" + params);
       if (generation !== version) return;
+      el("counts").textContent = `全体　掲載待ち ${page.counts.pending}件 ／ 掲載中 ${page.counts.active}件`;
       note.textContent = message || (page.data.length ? "採用済みの論文から、掲載する書誌を選んでください。" : "該当する論文はありません。");
       for (const row of page.data) {
         const entry = citation(row);

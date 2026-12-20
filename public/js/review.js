@@ -883,6 +883,8 @@ async function openAbstract(candidate) {
 const configureNavi = initNavi({ api, openDialog, closeDialog, sourceLink, reviewerValue, text });
 
 async function loadReview(session) {
+  // The isolated staging import contains bibliography only, with the default screening hint.
+  if (session?.navi && session.staging) elements["screening-hint"].value = "needs_review";
   configureNavi(session);
   showApp();
   await Promise.all([loadProgress(), loadQueue({ reset: true }), loadBookmarks(), loadReviewers()]);

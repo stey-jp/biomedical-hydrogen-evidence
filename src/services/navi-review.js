@@ -37,15 +37,20 @@ export async function listNaviCandidates(db, params) {
   const status = optionalEnum(params.get("status"), "status", ["pending", "active", "all"]) ?? "all";
   const offset = optionalInteger(params.get("offset"), "offset", { min: 0, max: 1000000 }) ?? 0;
   const query = params.get("query") ? required(params.get("query")) : "";
-  const rows = await db.prepare(`SELECT c.candidate_key,c.title,c.publication_year,c.pmid,c.doi,c.journal,p.public_id,
+  const candidates = db.prepare(`SELECT c.candidate_key,c.title,c.publication_year,c.pmid,c.doi,c.journal,p.public_id,
     (SELECT json_group_array(json_object('provider',s.source,'rights',s.rights_status,'license',s.source_license))
       FROM candidate_sources s WHERE s.candidate_id=c.id) AS provenance
     FROM study_candidates c LEFT JOIN navi_publications p ON p.candidate_id=c.id
     WHERE c.review_status='include' AND (?='all' OR (p.public_id IS NOT NULL)=(?='active'))
     AND (?='' OR instr(lower(c.title),lower(?)) OR c.pmid=? OR lower(c.doi)=lower(?))
     ORDER BY c.publication_year DESC,c.id DESC LIMIT 21 OFFSET ?`)
-    .bind(status, status, query, query, query, query, offset).all();
+    .bind(status, status, query, query, query, query, offset);
+  const [rows, totals] = await db.batch([candidates, db.prepare(`SELECT
+    (SELECT count(*) FROM study_candidates WHERE review_status='include') AS included,
+    (SELECT count(*) FROM navi_publications) AS active`)]);
+  const { included, active } = totals.results[0];
   return {
+    counts: { pending: included - active, active },
     data: rows.results.slice(0, 20).map(row => ({
       candidateKey: row.candidate_key, title: row.title, publicationYear: row.publication_year,
       journal: row.journal, source: source(row), publicId: row.public_id, sources: JSON.parse(row.provenance),
