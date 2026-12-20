@@ -31,8 +31,8 @@ export function createTitleTranslations(api, text) {
   }
 
   function render(row, privateLabel = "日本語参考訳") {
-    const box = text("section", "", "title-translation");
-    const label = text("span", privateLabel, "translation-label");
+    const box = text("section", "", "ja-ref");
+    const label = text("span", privateLabel, "ja-ref__label");
     const value = text("p", "", "translation-pending");
     value.lang = "ja";
     box.append(label, value);
@@ -41,14 +41,14 @@ export function createTitleTranslations(api, text) {
       load([row]);
       const error = row.translatedTitle ? null : await requests.get(row);
       if (row.translatedTitle) {
-        value.className = "";
+        value.className = "ja-ref__text";
         value.textContent = row.translatedTitle;
         return;
       }
       value.textContent = error === "translation_disabled"
         ? "翻訳APIの設定後に日本語訳を表示します。"
         : "日本語訳を取得できませんでした。";
-      const retry = text("button", "再試行", "translation-retry");
+      const retry = text("button", "再試行", "btn-text");
       retry.type = "button";
       retry.onclick = () => {
         retry.remove();
