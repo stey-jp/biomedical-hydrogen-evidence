@@ -41,7 +41,7 @@ function checkedTexts(texts, maxItems = 50) {
 }
 
 function delay(milliseconds) {
-  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+  return new Promise(resolve => { setTimeout(resolve, milliseconds); });
 }
 
 export function createDeepLClient({ apiKey, fetchImpl = fetch, waitImpl = delay } = {}) {

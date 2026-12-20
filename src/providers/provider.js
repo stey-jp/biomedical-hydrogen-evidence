@@ -11,6 +11,21 @@ export class ExtractionProvider {
     this.fetchImpl = fetchImpl;
   }
 
+  result(payload, requestId, text, usagePrefix = "") {
+    if (!text) throw new ProviderRequestError(this.provider, { requestId, code: "provider_empty_output" });
+    return {
+      provider: this.provider,
+      model: payload.model ?? this.model,
+      modelVersion: payload.model ?? this.modelVersion,
+      externalRequestId: payload.id ?? requestId,
+      outputText: text,
+      usage: {
+        inputTokens: payload.usage?.[usagePrefix + "input_tokens"] ?? null,
+        outputTokens: payload.usage?.[usagePrefix + "output_tokens"] ?? null,
+      },
+    };
+  }
+
   async extract() {
     throw new Error("Provider implementations must define extract()");
   }

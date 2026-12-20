@@ -6,6 +6,6 @@
 
 - Android Studio / Android SDK 36
 - JDK 17
-- Android Gradle Plugin 9.2.0 / Gradle 9.4.1
+- Android Gradle Plugin 9.5.3 / Gradle 9.9.4
 
 Android Studioでこのdirectoryを開き、`app` configurationを実機またはemulatorで実行します。

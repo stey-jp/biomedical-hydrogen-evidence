@@ -41,7 +41,7 @@ export function validReviewSecret(secret) {
 }
 
 export async function verifyAdminToken(supplied, secret) {
-  if (!validReviewSecret(secret) || typeof supplied !== "string" || supplied.length > 256) return false;
+  if (!validReviewSecret(secret) || !validReviewSecret(supplied)) return false;
   const message = new TextEncoder().encode("biomedical-hydrogen-evidence:review-admin-token:v1");
   const suppliedKey = await secretKey(supplied);
   const suppliedSignature = await crypto.subtle.sign("HMAC", suppliedKey, message);

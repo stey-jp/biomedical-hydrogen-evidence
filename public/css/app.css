@@ -94,8 +94,6 @@
 .results-head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--s3) var(--s5);margin-bottom:var(--s5)}
 .results-status{flex:1 1 12em;color:var(--text);font-weight:700}
 .results-status b{color:var(--ink)}
-.sort{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);max-width:100%}
-.sort .select{min-height:var(--tap);width:auto;max-width:100%;padding-block:6px;font-size:.9375rem}
 .result-list{display:grid;gap:var(--s4)}
 
 .result{position:relative;background:#fff;border:1px solid var(--line);border-radius:var(--r-l);padding:var(--s5) var(--s4);box-shadow:var(--shadow)}
@@ -118,7 +116,6 @@
 @media (max-width:519px){ .result__actions .btn{width:100%} }
 
 /* ---------- 研究詳細 ---------- */
-.page-top{padding:var(--s5) 0 var(--s6);background:linear-gradient(180deg,#F4F9FF,#fff)}
 .back-bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s3);margin-bottom:var(--s5)}
 .back-link{display:inline-flex;align-items:center;gap:6px;min-height:var(--tap);padding:0 14px 0 10px;border:1.5px solid var(--line-input);
   border-radius:var(--r-pill);background:#fff;color:var(--blue);font-weight:800;text-decoration:none}
@@ -149,20 +146,7 @@
 .sec{scroll-margin-top:var(--s4)}
 .sec + .sec{margin-top:var(--s7)}
 .sec > .h-sec{margin-bottom:var(--s4)}
-.sec-lead{margin-bottom:var(--s4);color:var(--text)}
 .box{background:#fff;border:1px solid var(--line);border-radius:var(--r-l);padding:var(--s2) var(--s5)}
-.cards-2{display:grid;gap:var(--s4)}
-@media (min-width:1200px){ .cards-2{grid-template-columns:1fr 1fr} }
-.subcard{background:#fff;border:1px solid var(--line);border-radius:var(--r-l);overflow:hidden}
-.subcard__head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s3);padding:var(--s3) var(--s5);background:var(--bg-head)}
-.subcard__head h3{font-size:1rem;flex:1;min-width:12em}
-.subcard__body{padding:var(--s1) var(--s5) var(--s2)}
-.author-chips{display:flex;flex-wrap:wrap;gap:var(--s2)}
-.author-chip{display:inline-flex;align-items:center;gap:8px;min-height:var(--tap);padding:0 16px 0 10px;border:1.5px solid var(--line-input);
-  border-radius:var(--r-pill);background:#fff;color:var(--blue);font-weight:800;text-decoration:none}
-.author-chip .icon{color:var(--blue)}
-.author-chip:hover{background:var(--bg-list)}
-.page-end{display:flex;flex-wrap:wrap;gap:var(--s3);justify-content:space-between;margin-top:var(--s7);padding-top:var(--s5);border-top:1px solid var(--line)}
 
 /* ---------- 著者 ---------- */
 .author-card{display:grid;gap:var(--s2);background:#fff;border:1px solid var(--line);border-radius:var(--r-l);padding:var(--s5);box-shadow:var(--shadow)}
@@ -173,7 +157,6 @@
 .mini-study{display:block;padding:var(--s4) var(--s5);background:#fff;border:1px solid var(--line);border-radius:var(--r-l);text-decoration:none;color:var(--text)}
 .mini-study:hover{border-color:var(--blue)}
 .mini-study .t{display:block;color:var(--ink);font-weight:800;line-height:1.55;text-decoration:underline;text-decoration-color:var(--line-input);text-underline-offset:.22em}
-.mini-study .m{display:flex;flex-wrap:wrap;gap:6px;margin-top:var(--s2)}
 
 /* ---------- フッター ---------- */
 .site-footer{padding:var(--s6) 0 var(--s7);border-top:1px solid var(--line);background:#fff;font-size:.875rem;color:var(--sub)}

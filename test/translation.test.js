@@ -202,45 +202,28 @@ test("PubMed E-Fetch returns an exact PMID abstract and identifies records witho
   );
 });
 
-test("article abstract lookup prefers PubMed E-Fetch for PMID candidates", async () => {
-  const requestedHosts = [];
-  const result = await fetchArticleAbstract({ pmid: "123" }, async (url) => {
-    const requestedUrl = new URL(url);
-    requestedHosts.push(requestedUrl.hostname);
-    if (requestedUrl.hostname === "eutils.ncbi.nlm.nih.gov") {
-      return new Response(`
-        <PubmedArticleSet><PubmedArticle><MedlineCitation><PMID>123</PMID><Article><Abstract>
-          <AbstractText>PubMed fallback abstract.</AbstractText>
-        </Abstract></Article></MedlineCitation></PubmedArticle></PubmedArticleSet>
-      `);
-    }
-    return Response.json({ resultList: { result: [{ pmid: "123", abstractText: "Europe PMC abstract." }] } });
-  });
-  assert.deepEqual(requestedHosts, ["eutils.ncbi.nlm.nih.gov"]);
-  assert.equal(result.text, "PubMed fallback abstract.");
-  assert.equal(result.source, "PubMed");
-});
-
-test("article abstract lookup falls back from PubMed to Europe PMC", async () => {
-  const requestedHosts = [];
-  const result = await fetchArticleAbstract({ pmid: "123" }, async (url) => {
-    const requestedUrl = new URL(url);
-    requestedHosts.push(requestedUrl.hostname);
-    if (requestedUrl.hostname === "eutils.ncbi.nlm.nih.gov") {
-      return new Response(`
-        <PubmedArticleSet><PubmedArticle><MedlineCitation><PMID>123</PMID><Article>
-          <ArticleTitle>Record without an abstract</ArticleTitle>
-        </Article></MedlineCitation></PubmedArticle></PubmedArticleSet>
-      `);
-    }
-    return Response.json({
-      resultList: { result: [{ pmid: "123", abstractText: "Europe PMC fallback abstract." }] },
+for (const hasAbstract of [true, false]) {
+  const source = hasAbstract ? "PubMed" : "Europe PMC";
+  test(`PMID lookup uses ${source} when PubMed abstract is ${hasAbstract ? "present" : "missing"}`, async () => {
+    const hosts = [];
+    const result = await fetchArticleAbstract({ pmid: "123" }, async url => {
+      const { hostname } = new URL(url);
+      hosts.push(hostname);
+      if (hostname === "eutils.ncbi.nlm.nih.gov") {
+        const content = hasAbstract
+          ? "<Abstract><AbstractText>PubMed abstract.</AbstractText></Abstract>"
+          : "<ArticleTitle>Record without an abstract</ArticleTitle>";
+        return new Response(`<PubmedArticleSet><PubmedArticle><MedlineCitation><PMID>123</PMID>
+          <Article>${content}</Article></MedlineCitation></PubmedArticle></PubmedArticleSet>`);
+      }
+      return Response.json({ resultList: { result: [{ pmid: "123", abstractText: "Europe PMC abstract." }] } });
     });
+    const pubmed = "eutils.ncbi.nlm.nih.gov";
+    assert.deepEqual(hosts, hasAbstract ? [pubmed] : [pubmed, "www.ebi.ac.uk"]);
+    assert.equal(result.text, source + " abstract.");
+    assert.equal(result.source, source);
   });
-  assert.deepEqual(requestedHosts, ["eutils.ncbi.nlm.nih.gov", "www.ebi.ac.uk"]);
-  assert.equal(result.text, "Europe PMC fallback abstract.");
-  assert.equal(result.source, "Europe PMC");
-});
+}
 
 test("article abstract lookup prefers Europe PMC for PMCID candidates", async () => {
   const requestedHosts = [];

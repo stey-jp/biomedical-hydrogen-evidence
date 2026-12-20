@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { hasSQLite, testDatabase } from "../fixtures/database.mjs";
+import { testDatabase } from "../fixtures/database.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -26,7 +26,7 @@ test("search SQL uses bound parameters, FTS, filters, and a bounded limit", () =
   assert.deepEqual(statement.bindings, ['"inhalation"', "human", "inhalation", "BHE-AUTHOR-000001", 2020, 2026, 11]);
 });
 
-test("real search preserves all routes and pages tied years once per study", { skip: !hasSQLite }, async t => {
+test("real search preserves all routes and pages tied years once per study", async t => {
   const { db, binding } = testDatabase(t);
   db.exec(readFileSync("fixtures/synthetic.sql", "utf8"));
   db.exec(`INSERT INTO interventions (study_id, administration_route)
@@ -41,4 +41,14 @@ test("real search preserves all routes and pages tied years once per study", { s
   const filtered = await repository.search({ ftsQuery: '"dementia"', administrationRoute: "bath", limit: 10 });
   assert.equal(filtered.rows.length, 1);
   assert.equal(filtered.rows[0].administration_routes, "inhalation,bath");
+});
+
+test("author counts preserve ties, literal wildcards, limits and authors with no studies", async t => {
+  const { db, binding } = testDatabase(t);
+  db.exec(readFileSync("fixtures/synthetic.sql", "utf8"));
+  db.exec("INSERT INTO authors(public_id, display_name) VALUES ('BHE-AUTHOR-FIXTURE-0003','Synthetic %')");
+  const repository = createStudiesRepository(binding);
+  const list = await repository.listAuthors({ limit: 2 });
+  assert.deepEqual(list.map(a => a.study_count), [0, 2]);
+  assert.deepEqual(await repository.listAuthors({ query: "%", limit: 2 }), list.slice(0, 1));
 });

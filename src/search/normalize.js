@@ -10,6 +10,7 @@ const ALIASES = new Map([
   ["ランダム化比較試験", "randomized_controlled_trial"],
   ["パーキンソン病", "parkinson_disease"],
   ["水素吸入", "inhalation"],
+  ["水素風呂", "bath"],
   ["水素水", "hydrogen_rich_water"],
   ["水素", "molecular_hydrogen"],
   ["ヒト", "human"],
@@ -18,6 +19,14 @@ const ALIASES = new Map([
   ["hrw", "hydrogen_rich_water"],
   ["rct", "randomized_controlled_trial"],
   ["h2", "molecular_hydrogen"],
+]);
+
+// Apply these only to whole terms so compounds like 乳がん remain searchable.
+const CONDITIONS = new Map([
+  ["糖尿病", "diabetes"], ["高血圧", "hypertension"], ["不眠症", "insomnia"], ["不眠", "insomnia"],
+  ["疲労", "fatigue"], ["がん", "cancer"], ["ガン", "cancer"], ["癌", "cancer"],
+  ["酸化ストレス", "oxidative_stress"], ["アルツハイマー病", "alzheimer"],
+  ["脳梗塞", "cerebral_infarction"], ["関節リウマチ", "rheumatoid_arthritis"],
 ]);
 
 const STOP_WORDS = new Set([
@@ -47,7 +56,8 @@ export function normalizeSearchQuery(value) {
     .replace(/[\u3000,、。/|:;!?！？()\[\]{}]+/gu, " ")
     .split(/\s+/u)
     .map((term) => term.replace(/^[-+]+|[-+]+$/g, ""))
-    .filter((term) => term && !STOP_WORDS.has(term));
+    .filter((term) => term && !STOP_WORDS.has(term))
+    .map(term => CONDITIONS.get(term) ?? term);
   const terms = [...new Set(tokens)].slice(0, 12);
 
   return {
@@ -62,5 +72,5 @@ export function normalizeSearchQuery(value) {
 
 export function normalizeStructuredTerm(value) {
   const normalized = normalizeUnicode(value);
-  return ALIASES.get(normalized) ?? normalized.replace(/[\s-]+/g, "_");
+  return ALIASES.get(normalized) ?? CONDITIONS.get(normalized) ?? normalized.replace(/[\s-]+/g, "_");
 }

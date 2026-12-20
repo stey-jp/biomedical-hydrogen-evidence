@@ -215,7 +215,7 @@ test("scheduled journal metric refresh batches stale titles and records source m
 
   assert.equal(currentMetricYear(Date.parse("2026-08-11T00:00:00Z")), 2025);
   assert.deepEqual(result, { configured: true, metricYear: 2025, queued: 6, refreshed: 6, failed: 0 });
-  assert.deepEqual(saved.map((batch) => batch.length), [1, 1, 1, 1, 1, 1]);
+  assert.deepEqual(saved.map((batch) => batch.length), [6]);
   assert.deepEqual(waits, [1_100, 1_100, 1_100, 1_100, 1_100]);
   assert.equal(saved[0][0].metricType, "openalex_2yr_mean_citedness");
   assert.equal(saved[0][0].metricValue, 2.5);

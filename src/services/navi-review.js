@@ -3,13 +3,6 @@ import { ValidationError, optionalBoolean, optionalEnum, optionalInteger } from 
 import { normalizeStructuredTerm } from "../search/normalize.js";
 import { validateSearchInput } from "./studies.js";
 
-const aliases = new Map([
-  ["糖尿病", "diabetes"], ["高血圧", "hypertension"], ["不眠症", "insomnia"], ["不眠", "insomnia"],
-  ["疲労", "fatigue"], ["がん", "cancer"], ["ガン", "cancer"], ["癌", "cancer"],
-  ["酸化ストレス", "oxidative_stress"], ["アルツハイマー病", "alzheimer"],
-  ["脳梗塞", "cerebral_infarction"], ["関節リウマチ", "rheumatoid_arthritis"],
-]);
-
 function required(value, max = 200) {
   if (typeof value !== "string" || !value.trim() || value.length > max || /\p{Cc}/u.test(value)) {
     throw new ValidationError("入力内容を確認してください。");
@@ -71,7 +64,7 @@ async function project(row, input) {
   const fields = validateSearchInput({ speciesType: input.speciesType, administrationRoute: input.administrationRoute });
   const studyDesign = optionalEnum(input.studyDesign, "studyDesign", ["randomized_controlled_trial", "review", "case_report"]);
   const label = input.condition ? displayText(required(input.condition, 120)) : "";
-  const canonical = aliases.get(label) ?? normalizeStructuredTerm(label);
+  const canonical = normalizeStructuredTerm(label);
   if (label && !/^[\p{L}\p{N}_.-]{1,120}$/u.test(canonical)) throw new ValidationError("病名・症状は1つ入力してください。");
 
   const rights = required(input.license);

@@ -77,14 +77,16 @@ test("source mappings retain bibliographic metadata but not abstracts", () => {
 
 test("deduplication links bridge records across DOI, PMID, and PMCID", () => {
   const candidates = mergeCandidates([
-    record({ sourceIdentifier: "doi", doi: "10.1000/example" }),
-    record({ source: "europepmc", sourceIdentifier: "MED:22", sourceRecordUrl: "https://example.test/2", doi: "10.1000/example", pmid: "22" }),
-    record({ source: "crossref", sourceIdentifier: "22", sourceRecordUrl: "https://example.test/3", pmid: "22", pmcid: "PMC22" }),
+    record({ sourceIdentifier: "doi", doi: "10.1000/example", authors: ["A Test"], title: "[Title unavailable]" }),
+    record({ source: "europepmc", authors: ["Test A", "Test B"], title: "H2", sourceIdentifier: "MED:22", sourceRecordUrl: "https://example.test/2", doi: "10.1000/example", pmid: "22" }),
+    record({ source: "crossref", authors: ["A. Test", "B. Test"], title: "[Title unavailable]", sourceIdentifier: "22", sourceRecordUrl: "https://example.test/3", pmid: "22", pmcid: "PMC22" }),
   ]);
 
   assert.equal(candidates.length, 1);
   assert.equal(candidates[0].candidateKey, "doi:10.1000/example");
   assert.equal(candidates[0].sources.length, 3);
+  assert.equal(candidates[0].title, "H2");
+  assert.deepEqual(candidates[0].authors, ["Test A", "Test B"]);
 });
 
 test("title-year fallback deduplicates records without strong identifiers", () => {

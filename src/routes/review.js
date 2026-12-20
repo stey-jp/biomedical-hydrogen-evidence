@@ -17,7 +17,7 @@ import { errorResponse, jsonResponse } from "../utils/responses.js";
 
 const decisions = new Set(["include", "exclude", "duplicate", "needs_review"]);
 const queueReviewStatuses = new Set(["pending", "needs_review", "include"]);
-const textEncoder = new TextEncoder();
+const maxBodyBytes = 12_000;
 
 function securedJson(request, value, init = {}) {
   const headers = new Headers(init.headers);
@@ -34,7 +34,7 @@ function securedError(request, status, code, message, details) {
 
 function csvCell(value) {
   let text = String(value ?? "");
-  if (/^[=+\-@]/u.test(text)) text = `'${text}`;
+  if (/^\s*[=+\-@]/u.test(text)) text = `'${text}`;
   return `"${text.replaceAll('"', '""')}"`;
 }
 
@@ -68,17 +68,29 @@ function sameOrigin(request) {
 }
 
 async function jsonBody(request) {
-  const contentType = request.headers.get("content-type") ?? "";
-  if (!contentType.toLocaleLowerCase("en-US").startsWith("application/json")) {
-    throw new TypeError("content-type must be application/json");
+  const type = request.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase();
+  if (type !== "application/json") throw new TypeError("content-type must be application/json");
+  const tooLarge = () => new RangeError("request body is too large");
+  if (Number(request.headers.get("content-length")) > maxBodyBytes) throw tooLarge();
+  if (!request.body) throw new TypeError("request body is required");
+  const decoder = new TextDecoder();
+  let size = 0;
+  let text = "";
+  for await (const chunk of request.body) {
+    size += chunk.byteLength;
+    if (size > maxBodyBytes) throw tooLarge();
+    text += decoder.decode(chunk, { stream: true });
   }
-  const text = await request.text();
-  if (textEncoder.encode(text).byteLength > 12_000) throw new RangeError("request body is too large");
+  let value;
   try {
-    return JSON.parse(text);
+    value = JSON.parse(text + decoder.decode());
   } catch {
     throw new SyntaxError("request body must contain valid JSON");
   }
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new TypeError("request body must be an object");
+  }
+  return value;
 }
 
 function cleanText(value, field, maxLength) {
@@ -187,7 +199,12 @@ function snapshot(row) {
   });
 }
 
-async function login(request, secret, now) {
+function sessionInfo(env) {
+  return { authenticated: true, ...(env.NAVI_ENABLED === "true" && { navi: true, staging: env.STAGING === "true" }) };
+}
+
+async function login(request, env, now) {
+  const secret = env.REVIEW_ADMIN_TOKEN;
   if (!sameOrigin(request)) return securedError(request, 403, "invalid_origin", "Same-origin request required.");
   let body;
   try {
@@ -199,7 +216,7 @@ async function login(request, secret, now) {
     return securedError(request, 401, "invalid_credentials", "管理トークンが正しくありません。");
   }
   const session = await createReviewSession(secret, now);
-  return securedJson(request, { authenticated: true }, {
+  return securedJson(request, sessionInfo(env), {
     headers: { "set-cookie": reviewSessionCookie(session, request) },
   });
 }
@@ -337,16 +354,20 @@ function translationErrorResponse(request, error) {
   throw error;
 }
 
+function checkedCandidateKeys(values, limit) {
+  if (!Array.isArray(values) || !values.length || values.length > limit) {
+    throw new RangeError(`candidateKeys must contain 1–${limit} items`);
+  }
+  const keys = values.map(key => cleanText(key, "candidateKey", 240));
+  if (new Set(keys).size !== keys.length) throw new RangeError("candidateKeys must be unique");
+  return keys;
+}
+
 async function translateTitles(request, service) {
   if (!sameOrigin(request)) return securedError(request, 403, "invalid_origin", "Same-origin request required.");
   let candidateKeys;
   try {
-    const body = await jsonBody(request);
-    if (!Array.isArray(body.candidateKeys) || !body.candidateKeys.length || body.candidateKeys.length > 20) {
-      throw new RangeError("candidateKeys must contain 1–20 items");
-    }
-    candidateKeys = body.candidateKeys.map((key) => cleanText(key, "candidateKey", 240));
-    if (new Set(candidateKeys).size !== candidateKeys.length) throw new RangeError("candidateKeys must be unique");
+    candidateKeys = checkedCandidateKeys((await jsonBody(request)).candidateKeys, 20);
   } catch (error) {
     return securedError(request, 400, "invalid_request", error.message);
   }
@@ -377,13 +398,8 @@ async function generateColloquialTranslations(request, service) {
   let input;
   try {
     const body = await jsonBody(request);
-    if (!Array.isArray(body.candidateKeys) || !body.candidateKeys.length || body.candidateKeys.length > 10) {
-      throw new RangeError("candidateKeys must contain 1–10 items");
-    }
-    const candidateKeys = body.candidateKeys.map((key) => cleanText(key, "candidateKey", 240));
-    if (new Set(candidateKeys).size !== candidateKeys.length) throw new RangeError("candidateKeys must be unique");
     input = {
-      candidateKeys,
+      candidateKeys: checkedCandidateKeys(body.candidateKeys, 10),
       reviewer: cleanText(body.reviewer, "reviewer", 200),
       level: cleanText(body.level, "level", 20),
     };
@@ -411,7 +427,7 @@ export async function handleReview(request, env, options = {}) {
   const randomUUID = options.randomUUID ?? (() => crypto.randomUUID());
 
   if (url.pathname === "/api/review/v1/session" && request.method === "POST") {
-    return login(request, secret, now());
+    return login(request, env, now());
   }
   if (url.pathname === "/api/review/v1/session" && request.method === "DELETE") {
     if (!sameOrigin(request)) return securedError(request, 403, "invalid_origin", "Same-origin request required.");
@@ -424,7 +440,7 @@ export async function handleReview(request, env, options = {}) {
     return securedError(request, 401, "authentication_required", "Review login is required.");
   }
   if (url.pathname === "/api/review/v1/session" && request.method === "GET") {
-    return securedJson(request, { authenticated: true, ...(env.NAVI_ENABLED === "true" && { navi: true, staging: env.STAGING === "true" }) });
+    return securedJson(request, sessionInfo(env));
   }
   if (env.NAVI_ENABLED === "true" && url.pathname.startsWith("/api/review/v1/navi/")) {
     try {

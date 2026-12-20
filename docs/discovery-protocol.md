@@ -27,7 +27,7 @@ Phase 2のdiscoveryは、PubMed、Europe PMC、Crossrefから分子状水素研�
 
 ## Run
 
-Node.js 20以上で、運用連絡先を環境変数から渡します。emailと`NCBI_API_KEY`は生成manifest、SQL、consoleへ保存しません。
+Node.js 26系で、運用連絡先を環境変数から渡します。emailと`NCBI_API_KEY`は生成manifest、SQL、consoleへ保存しません。
 
 ```powershell
 $env:DISCOVERY_CONTACT_EMAIL = "maintainer@example.org"

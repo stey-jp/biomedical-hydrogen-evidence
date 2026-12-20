@@ -23,14 +23,15 @@
     "check": "npm run lint && npm test"
   },
   "dependencies": {
-    "@modelcontextprotocol/server": "2.0.0",
-    "agents": "0.20.1",
-    "zod": "4.4.3"
+    "@modelcontextprotocol/server": "2.4.0",
+    "agents": "0.37.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
-    "wrangler": "4.120.1"
+    "esbuild": "0.28.2",
+    "wrangler": "4.176.0"
   },
   "engines": {
-    "node": ">=20"
+    "node": "26.x"
   }
 }

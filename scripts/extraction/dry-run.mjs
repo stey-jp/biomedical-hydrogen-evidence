@@ -53,7 +53,6 @@ async function main() {
   try {
     const result = await runExtractionPlan({
       plan,
-      config,
       bundle,
       fetchImpl: async (url) => new Response(JSON.stringify(responseFor(url, outputText)), {
         status: 200,

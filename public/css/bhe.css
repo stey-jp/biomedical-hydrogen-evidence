@@ -67,7 +67,6 @@ button{cursor:pointer}
 /* キーボードのフォーカス：背景から離して太い青の輪を出す */
 :focus{outline:none}
 :focus-visible{outline:3px solid var(--blue);outline-offset:3px;border-radius:6px}
-.on-dark :focus-visible{outline-color:#fff}
 /* 画面切り替え時にフォーカスを移す見出しには輪を出さない（読み上げ用） */
 [tabindex="-1"]:focus{outline:none}
 
@@ -82,7 +81,6 @@ button{cursor:pointer}
 
 .icon{width:1.25em;height:1.25em;flex:none;fill:none;stroke:currentColor;stroke-width:2;
   stroke-linecap:round;stroke-linejoin:round}
-.icon-s{width:1em;height:1em}
 
 /* ---------- 3. 文字 ---------- */
 .eyebrow{font-size:.875rem;font-weight:800;letter-spacing:.12em;color:var(--blue);text-transform:uppercase;line-height:1.5}
@@ -122,8 +120,6 @@ button{cursor:pointer}
 .btn-icon:hover{background:var(--bg-list)}
 
 .actions{display:flex;flex-wrap:wrap;gap:var(--s3);align-items:center}
-.actions-split{justify-content:space-between}
-.actions > .spacer{flex:1}
 
 /* 別タブで開くリンク */
 .link-ext{display:inline-flex;align-items:center;gap:6px;min-height:var(--tap);font-weight:700}
@@ -132,10 +128,6 @@ button{cursor:pointer}
 /* ---------- 5. フォーム ---------- */
 .field{display:grid;gap:6px;align-content:start}
 .label{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);font-size:.9375rem;font-weight:800;color:var(--ink);line-height:1.5}
-.req,.opt-mark{display:inline-flex;align-items:center;padding:0 8px;min-height:22px;border-radius:var(--r-s);
-  font-size:.875rem;font-weight:800;line-height:1.4;letter-spacing:.04em}
-.req{color:#fff;background:var(--blue)}
-.opt-mark{color:var(--sub);background:var(--bg-list);border:1px solid var(--line)}
 .help{font-size:.875rem;line-height:1.65;color:var(--sub);overflow-wrap:anywhere}
 .input,.select,.textarea{display:block;width:100%;min-height:52px;padding:var(--s3) 14px;
   border:1.5px solid var(--line-input);border-radius:10px;background:#fff;color:var(--ink);
@@ -180,19 +172,11 @@ button{cursor:pointer}
 
 /* ---------- 6. 面・カード・注記 ---------- */
 .card{background:#fff;border:1px solid var(--line);border-radius:var(--r-l);padding:var(--s5);box-shadow:var(--shadow)}
-.card-flat{box-shadow:none}
-.panel{background:#fff;border:1.5px solid var(--line);border-radius:var(--r-l);overflow:hidden}
-.panel-head{display:flex;align-items:center;gap:var(--s3);padding:var(--s3) var(--s5);background:var(--bg-head);
-  font-weight:800;color:var(--ink)}
-.panel-body{padding:var(--s5)}
 
 .note{display:flex;gap:var(--s3);align-items:flex-start;padding:14px var(--s4);border-radius:var(--r-m);
   background:var(--bg-note);color:var(--text);font-size:.9375rem;line-height:1.75}
 .note > .icon{margin-top:.25em;color:var(--blue)}
 .note strong{color:var(--ink)}
-.note-danger{background:var(--danger-bg);border:1.5px solid var(--danger)}
-.note-danger > .icon{color:var(--danger)}
-.note-danger strong{color:var(--danger)}
 
 /* 日本語参考訳：原題の直下に置く */
 .ja-ref{margin-top:var(--s2);padding:10px 14px;border-radius:var(--r-s);background:var(--bg-note);
@@ -208,8 +192,6 @@ button{cursor:pointer}
 .badge-unverified{color:var(--text);background:#fff;border:1.5px dashed var(--line-pill)}
 .badge-wait{color:var(--blue);background:#fff;border:1.5px solid var(--blue)}
 .badge-live{color:#fff;background:var(--blue)}
-.badge-revoked{color:var(--danger);background:var(--danger-bg);border:1.5px solid var(--danger)}
-.badge-neutral{color:var(--text);background:var(--bg-list);border:1px solid var(--line)}
 .badge-judge{color:var(--ink);background:#fff;border:1.5px solid var(--line-pill)}
 .tag{display:inline-flex;align-items:center;min-height:28px;padding:2px 10px;border-radius:var(--r-s);
   background:var(--bg-list);border:1px solid var(--line);font-size:.875rem;font-weight:700;color:var(--text)}
@@ -238,8 +220,6 @@ button{cursor:pointer}
 .state-error .state__icon{background:#fff;color:var(--danger)}
 .state-error h3{color:var(--danger)}
 
-.spinner{width:30px;height:30px;border-radius:50%;border:3.5px solid var(--bg-head);border-top-color:var(--blue);animation:spin .9s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
 .skeleton{display:block;height:1em;border-radius:6px;
   background:linear-gradient(90deg,#e8f1fb 0%,#f5f9fe 50%,#e8f1fb 100%) 0 0/200% 100%;animation:shimmer 1.4s ease-in-out infinite}
 @keyframes shimmer{to{background-position:-200% 0}}
@@ -254,16 +234,11 @@ button{cursor:pointer}
 .dlg::backdrop{background:rgba(22,26,35,.56)}
 .dlg__head{display:flex;align-items:center;gap:var(--s3);padding:var(--s4) var(--s3) var(--s4) var(--s5);border-bottom:1px solid var(--line)}
 .dlg__head h2{flex:1;font-size:1.25rem}
-.dlg__body{padding:var(--s5);overflow:auto}
-.dlg__foot{display:flex;flex-wrap:wrap;gap:var(--s3);justify-content:flex-end;padding:var(--s4) var(--s5);
-  border-top:1px solid var(--line);background:var(--bg-list)}
 .dlg-danger .dlg__head{background:var(--danger-bg);border-bottom-color:#f1c5c8}
 .dlg-danger .dlg__head h2{color:var(--danger);display:flex;align-items:center;gap:var(--s2)}
 /* スマホ：下から出るシートにする（指が届く位置に操作を置く） */
 @media (max-width:699px){
   .dlg{width:100%;max-width:100%;margin:auto 0 0;border-radius:var(--r-xl) var(--r-xl) 0 0;max-height:92dvh}
-  .dlg__foot{flex-direction:column-reverse}
-  .dlg__foot .btn{width:100%}
 }
 
 

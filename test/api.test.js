@@ -36,25 +36,18 @@ test("API rejects write methods", async () => {
 
 const assets = { async fetch() { return new Response("<!doctype html>", { headers: { "content-type": "text/html" } }); } };
 
-test("review page CSP permits the Google Material Symbols stylesheet and font only", async () => {
-  const response = await handleRequest(new Request("https://example.test/review"), {
-    ASSETS: assets,
-  });
-  const policy = response.headers.get("content-security-policy");
-  assert.match(policy, /style-src 'self' https:\/\/fonts\.googleapis\.com/u);
-  assert.match(policy, /font-src 'self' https:\/\/fonts\.gstatic\.com/u);
-  assert.doesNotMatch(policy, /\*/u);
-  assert.equal(response.headers.get("strict-transport-security"), "max-age=31536000");
-  assert.equal(response.headers.get("permissions-policy"), "camera=(), geolocation=(), microphone=(), payment=(), usb=()");
-});
-
-test("review HTML aliases share the protected no-store response", async () => {
-  const response = await handleRequest(new Request("https://example.test/review.html"), {
-    ASSETS: assets,
-  });
-  assert.equal(response.status, 200);
-  assert.equal(response.headers.get("cache-control"), "no-store");
-  assert.match(response.headers.get("content-security-policy"), /fonts\.googleapis\.com/u);
+test("all review aliases load only local assets and prevent caching", async () => {
+  for (const path of ["/review", "/review/", "/review.html"]) {
+    const response = await handleRequest(new Request("https://example.test" + path), { ASSETS: assets });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    const policy = response.headers.get("content-security-policy");
+    assert.match(policy, /default-src 'self'/u);
+    assert.match(policy, /style-src 'self';/u);
+    assert.doesNotMatch(policy, /https?:|\*|unsafe-inline/u);
+    assert.equal(response.headers.get("strict-transport-security"), "max-age=31536000");
+    assert.equal(response.headers.get("permissions-policy"), "camera=(), geolocation=(), microphone=(), payment=(), usb=()");
+  }
 });
 
 test("public HTML receives restrictive security headers", async () => {

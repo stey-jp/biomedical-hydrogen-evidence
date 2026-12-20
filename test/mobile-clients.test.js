@@ -19,8 +19,8 @@ test("Android client is a read-only HTTPS first-party client", () => {
   assert.match(build, /https:\/\/biomedical-hydrogen-evidence\.stey-jp\.workers\.dev/);
   assert.match(build, /compileSdk\s*=\s*36/);
   assert.match(build, /targetSdk\s*=\s*36/);
-  assert.match(wrapper, /gradle-9\.4\.1-bin\.zip/);
-  assert.match(wrapper, /distributionSha256Sum=[a-f0-9]{64}/);
+  assert.match(wrapper, /^distributionUrl=https\\:\/\/services\.gradle\.org\/distributions\/gradle-\d+\.\d+\.\d+-bin\.zip$/m);
+  assert.match(wrapper, /^distributionSha256Sum=[a-f0-9]{64}$/m);
   assert.doesNotMatch(`${api}\n${build}`, /api[_-]?key|openai|anthropic|gemini/i);
 });
 

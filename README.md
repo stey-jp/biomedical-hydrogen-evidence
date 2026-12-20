@@ -126,10 +126,10 @@ Project-owned codeは既存のApache License 2.0を維持します。第三者�
 
 ## Development
 
-前提はNode.js 20以上です。Node.jsは開発ツールの実行にのみ使い、本番runtimeはCloudflare Workersです。
+開発とCIではNode.js 26系を使います。検証するバージョンは `.node-version` で指定します。Node.jsは開発ツールの実行にのみ使い、本番runtimeはCloudflare Workersです。
 
 ```sh
-npm install
+npm ci --ignore-scripts
 npm run db:migrate:local
 npm run db:seed:local
 npm run dev
@@ -155,10 +155,10 @@ npm run extraction:dry-run
 Dependenciesは次の3つだけです。
 
 - `agents`: Cloudflare公式のstateless MCP handler
-- `@modelcontextprotocol/server`: MCP SDK v2 server（protocolを自作しないため）
+- `@modelcontextprotocol/server`: MCP SDK v2 server（`agents` のpeer dependencyに合わせて同時に更新）
 - `zod`: MCP tool input schema（Agents SDKの推奨peer dependency）
 
-`wrangler`はlocal D1、Worker development、deploy用のdev dependencyです。frontend runtime dependencyはありません。
+`wrangler`はlocal D1、Worker development、deploy用のdev dependencyです。Wranglerのdev・deploy時に、ビルド専用のesbuildで `public/` のJS・CSSを圧縮し、HTML・画像・ヘッダーとともに `.generated/public/` から配信します。ブラウザ側の実行時依存はありません。
 
 ## Testing
 

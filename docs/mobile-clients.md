@@ -5,7 +5,7 @@ Phase 6のiOS / Android appは、公式first-party REST APIのread-only client�
 ## Android
 
 - Java 17、Android SDK 36、min SDK 26
-- Android Gradle Plugin 9.2.0、checksum固定Gradle 9.4.1 wrapper
+- Android Gradle Plugin 9.5.3、checksum固定Gradle 9.9.4 wrapper
 - platform Java UI、`HttpURLConnection`、`org.json`のみ
 - cleartext trafficとbackupを無効化
 
