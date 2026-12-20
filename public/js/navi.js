@@ -489,9 +489,4 @@ export function initNavi({ api, openDialog, closeDialog, sourceLink, reviewerVal
     focusOn(el("review-heading"), false);
     window.scrollTo(0, 0);
   };
-
-  return session => {
-    el("navi-open").hidden = !session?.navi;
-    if (session?.staging) el("environment").hidden = false;
-  };
 }

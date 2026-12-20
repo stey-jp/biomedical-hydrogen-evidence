@@ -55,17 +55,6 @@ export class OpenAIExtractionProvider extends ExtractionProvider {
       });
     }
     const text = outputText(payload);
-    if (!text) throw new ProviderRequestError(this.provider, { requestId, code: "provider_empty_output" });
-    return {
-      provider: this.provider,
-      model: payload.model ?? this.model,
-      modelVersion: payload.model ?? this.modelVersion,
-      externalRequestId: payload.id ?? requestId,
-      outputText: text,
-      usage: {
-        inputTokens: payload.usage?.input_tokens ?? null,
-        outputTokens: payload.usage?.output_tokens ?? null,
-      },
-    };
+    return this.result(payload, requestId, text);
   }
 }

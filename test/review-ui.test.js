@@ -1,4 +1,5 @@
 import test from "node:test";
+import { setImmediate } from "node:timers/promises";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -47,7 +48,7 @@ test("review and publication rows share an in-flight request, never reusing it f
   titles.load([row, { candidateKey: "second", title: "second" }]);
   titles.load([copy]);
   titles.load([changed]);
-  await new Promise(resolve => setImmediate(resolve));
+  await setImmediate();
   titles.load([row]);
   assert.deepEqual(requests, [["test", "second"], ["test"]]);
   assert.deepEqual([row, copy, changed].map(item => item.translatedTitle), ["参考訳1", "参考訳1", "参考訳2"]);

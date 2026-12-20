@@ -122,6 +122,7 @@ function paintChips() {
 function expand(open) {
   toggle.setAttribute("aria-expanded", String(open));
   panel.hidden = !open;
+  if (open) ensureFilters();
   focusOn(open ? panel.querySelector("input:checked,select") : toggle);
 }
 
@@ -196,6 +197,7 @@ function pills(container, name, values, selected) {
 
 async function loadFilters() {
   const meta = byId("meta-status");
+  meta.textContent = "絞り込み条件を読み込んでいます…";
   try {
     const response = await fetch("/api/v1/meta/filters");
     if (!response.ok) throw new Error();
@@ -204,7 +206,9 @@ async function loadFilters() {
     pills(byId("administration-route"), "administrationRoute", data.administrationRoutes, initial.get("administrationRoute"));
     for (const [id, values] of [["study-design", data.studyDesigns], ["condition", data.conditions], ["author", data.authors]]) {
       const select = byId(id);
-      values.forEach(item => select.add(new Option(item.label ?? label(item), item.value ?? item)));
+      const options = document.createDocumentFragment();
+      for (const item of values) options.append(new Option(item.label ?? label(item), item.value ?? item));
+      select.append(options);
     }
     byId("year-from").placeholder = data.publicationYear.min ?? "";
     byId("year-to").placeholder = data.publicationYear.max ?? "";
@@ -228,8 +232,12 @@ more.onclick = () => search({ append: true });
 rememberList(results, () => [query.value, ...active().map(([, text]) => text)].filter(Boolean).join(" ／ "));
 
 const initial = new URLSearchParams(history.state?.filters ?? location.search);
-const filters = loadFilters();
-if ([...initial.keys()].some(key => Object.hasOwn(fields, key))) await filters;
+let filters;
+function ensureFilters() {
+  filters ??= loadFilters();
+  return filters;
+}
+if ([...initial.keys()].some(key => Object.hasOwn(fields, key))) await ensureFilters();
 for (const [name, value] of initial) {
   if (!Object.hasOwn(fields, name) && name !== "query") continue;
   const input = form.elements.namedItem(name);

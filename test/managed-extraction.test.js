@@ -73,7 +73,6 @@ test("approved providers run independently and consensus requires source-aligned
     const submittedBodies = [];
     const result = await runExtractionPlan({
       plan,
-      config,
       bundle,
       now: () => new Date("2026-08-11T00:00:01Z"),
       fetchImpl: async (url, options) => {
@@ -115,7 +114,7 @@ test("missing provider credentials prevents all paid requests before execution",
     const plan = buildPlan({ config, bundle, configPath, inputPath, providers: ["openai"] });
     let requests = 0;
     await assert.rejects(
-      runExtractionPlan({ plan, config, bundle, fetchImpl: async () => { requests += 1; } }),
+      runExtractionPlan({ plan, bundle, fetchImpl: async () => { requests += 1; } }),
       /OPENAI_API_KEY is required/u,
     );
     assert.equal(requests, 0);

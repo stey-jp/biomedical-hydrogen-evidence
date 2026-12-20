@@ -47,7 +47,7 @@ export function calculateRunConsensus(calls) {
   });
 }
 
-export async function runExtractionPlan({ plan, config, bundle, fetchImpl = fetch, now = () => new Date() }) {
+export async function runExtractionPlan({ plan, bundle, fetchImpl = fetch, now = () => new Date() }) {
   for (const provider of plan.providers) {
     if (!process.env[provider.apiKeyEnvironmentVariable]) {
       throw new Error(`${provider.apiKeyEnvironmentVariable} is required for the approved plan`);

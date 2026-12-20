@@ -1,7 +1,6 @@
 import { action, focusOn, icon, stateBox } from "./ui.js";
 import { facts, safeHttpUrl as safeUrl } from "./dom.js";
 import { createTitleTranslations } from "./review-titles.js";
-import { initNavi } from "./navi.js";
 
 const state = {
   queue: [],
@@ -36,7 +35,7 @@ const elements = Object.fromEntries([
   "colloquial-dialog", "colloquial-dialog-title", "colloquial-sources", "colloquial-form",
   "colloquial-level", "colloquial-generate", "colloquial-status",
   "colloquial-result", "colloquial-items", "colloquial-copy-all", "close-colloquial",
-].map((id) => [id, document.querySelector(`#${id}`)]));
+].map((id) => [id, document.getElementById(id)]));
 
 const excludeReasons = {
   not_h2: "分子状水素H₂を扱っていない。",
@@ -253,27 +252,32 @@ function isBookmarked(candidateKey) {
   return state.bookmarkReviewer === reviewerValue() && state.bookmarks.has(candidateKey);
 }
 
+function updateBookmarkButton(bookmark) {
+  if (!bookmark || !currentCandidate()) return;
+  const saved = isBookmarked(currentCandidate().candidateKey);
+  bookmark.setAttribute("aria-pressed", String(saved));
+  bookmark.replaceChildren(icon(saved ? "bookmark-fill" : "bookmark"), saved ? "保存済み" : "ブックマーク");
+}
+
 function updateBookmarkCount() {
+  updateBookmarkButton(elements.candidate.querySelector(".bm"));
   const count = state.bookmarkReviewer === reviewerValue() ? state.bookmarks.size : 0;
   elements["bookmark-count"].textContent = String(count);
   elements["bookmark-count"].setAttribute("aria-label", `${count}件`);
   elements["show-bookmarks"].setAttribute("aria-label", `ブックマーク ${count}件`);
 }
 
-function disableDecisions(disabled) {
-  document.querySelectorAll(".decision").forEach((button) => { button.disabled = disabled; });
-}
+const decisionButtons = document.querySelectorAll(".decision");
 
 function updateCandidateControls(candidate) {
   const navigationDisabled = state.transitioning || !candidate || state.queue.length < 2;
   elements.previous.disabled = navigationDisabled;
   elements.skip.disabled = navigationDisabled;
-  disableDecisions(state.transitioning || !candidate);
   const status = candidate?.reviewStatus;
-  for (const button of document.querySelectorAll(".decision")) {
+  for (const button of decisionButtons) {
     const active = button.id.replace("-", "_") === status;
     button.setAttribute("aria-pressed", String(active));
-    if (active && ["include", "needs_review"].includes(status)) button.disabled = true;
+    button.disabled = state.transitioning || !candidate || (active && ["include", "needs_review"].includes(status));
   }
   elements["current-verdict"].textContent = reviewStatusLabels[status] ?? "";
   elements["queue-filter"].textContent = ["review-status", "screening-hint"]
@@ -328,9 +332,8 @@ function renderCandidate() {
   }
 
   const head = text("div", "", "cand-head");
-  const saved = isBookmarked(candidate.candidateKey);
-  const bookmark = action(saved ? "保存済み" : "ブックマーク", () => toggleBookmark(candidate), "bm", saved ? "bookmark-fill" : "bookmark");
-  bookmark.setAttribute("aria-pressed", String(saved));
+  const bookmark = action("", () => toggleBookmark(candidate), "bm");
+  updateBookmarkButton(bookmark);
   head.append(text("span", reviewStatusLabels[candidate.reviewStatus], "badge badge-judge"),
     text("span", candidate.candidateKey, "small muted"), bookmark);
   const heading = text("h2", candidate.title, "cand-title en");
@@ -473,10 +476,11 @@ function bookmarkItem(candidate) {
   titles.className = "bookmark-titles";
   const originalTitle = text("strong", candidate.title, "bookmark-title-original");
   originalTitle.lang = candidate.language || "en";
+  const translation = bookmarkJapaneseTitle(candidate);
   const japaneseTitle = text(
     "span",
-    bookmarkJapaneseTitle(candidate) || "日本語訳を準備中です…",
-    `bookmark-title-ja${bookmarkJapaneseTitle(candidate) ? "" : " is-pending"}`,
+    translation || "日本語訳を準備中です…",
+    `bookmark-title-ja${translation ? "" : " is-pending"}`,
   );
   japaneseTitle.lang = "ja";
   titles.append(originalTitle, japaneseTitle);
@@ -514,8 +518,6 @@ function bookmarkItem(candidate) {
 }
 
 function renderBookmarks() {
-  const available = new Set(state.bookmarks.keys());
-  state.selectedBookmarks = new Set([...state.selectedBookmarks].filter((key) => available.has(key)));
   updateBookmarkSelection();
   const candidates = [...state.bookmarks.values()];
   if (!candidates.length) {
@@ -532,16 +534,15 @@ async function loadBookmarks() {
     state.selectedBookmarks.clear();
     state.bookmarkReviewer = "";
     updateBookmarkCount();
-    renderCandidate();
     return;
   }
   const result = await api(`/api/review/v1/bookmarks?reviewer=${encodeURIComponent(reviewer)}`);
   if (reviewerValue() !== reviewer) return;
   state.bookmarks = new Map(result.data.map((candidate) => [candidate.candidateKey, candidate]));
-  state.selectedBookmarks = new Set([...state.selectedBookmarks].filter((key) => state.bookmarks.has(key)));
+  if (reviewer !== state.bookmarkReviewer) state.selectedBookmarks.clear();
+  for (const key of state.selectedBookmarks) if (!state.bookmarks.has(key)) state.selectedBookmarks.delete(key);
   state.bookmarkReviewer = reviewer;
   updateBookmarkCount();
-  renderCandidate();
   if (elements["bookmark-dialog"].open) renderBookmarks();
 }
 
@@ -554,6 +555,7 @@ async function toggleBookmark(candidate, bookmarked) {
   if (!requireReviewer()) return;
   try {
     await ensureBookmarks(reviewer);
+    if (reviewer !== reviewerValue()) return;
     const next = typeof bookmarked === "boolean" ? bookmarked : !isBookmarked(candidate.candidateKey);
     const result = await api("/api/review/v1/bookmarks", {
       method: "POST",
@@ -575,7 +577,6 @@ async function toggleBookmark(candidate, bookmarked) {
     }
     state.bookmarkReviewer = reviewer;
     updateBookmarkCount();
-    renderCandidate();
     if (elements["bookmark-dialog"].open) renderBookmarks();
     else if (candidate === currentCandidate()) focusOn(elements.candidate.querySelector(".bm"), false);
     showToast(next ? "ブックマークしました。日本語訳を準備します" : "ブックマークを解除しました");
@@ -724,7 +725,7 @@ async function generateColloquialTranslations() {
         level: selectedColloquialLevel().value,
       }),
     });
-    state.colloquialResponses.set(cacheKey, result.data);
+    cacheResult(state.colloquialResponses, cacheKey, result.data);
     renderColloquialResult(result.data);
   } catch (error) {
     elements["colloquial-status"].textContent = colloquialErrorMessages[error.code]
@@ -770,6 +771,12 @@ function renderAbstract(root, abstract) {
   root.replaceChildren(head, meta, sources, pairs, text("p", "要旨はこの画面で一時表示するだけで、D1には保存しません。原資料の著作権・ライセンスを確認してください。", "help"));
 }
 
+// Keep sensitive translation results in memory only, bounded across long review sessions.
+function cacheResult(cache, key, value) {
+  cache.set(key, value);
+  if (cache.size > 20) cache.delete(cache.keys().next().value);
+}
+
 const requests = new WeakMap();
 function clearAbstract(root) {
   requests.get(root)?.abort();
@@ -794,7 +801,7 @@ async function displayAbstract(candidate, root, requested = false) {
       method: "POST", body: JSON.stringify({ candidateKey: candidate.candidateKey }), signal: request.signal,
     });
     if (request.signal.aborted) return;
-    state.abstracts.set(candidate.candidateKey, data);
+    cacheResult(state.abstracts, candidate.candidateKey, data);
     renderAbstract(root, data);
   } catch (error) {
     if (request.signal.aborted) return;
@@ -817,12 +824,18 @@ function openAbstract(candidate) {
   displayAbstract(candidate, elements["abstract-content"], true);
 }
 
-const configureNavi = initNavi({ api, openDialog, closeDialog, sourceLink, reviewerValue, text, titles, abstractButton, displayAbstract, clearAbstract });
+let naviInitialized = false;
 
 async function loadReview(session) {
   // The isolated staging import contains bibliography only, with the default screening hint.
   if (session?.navi && session.staging) elements["screening-hint"].value = "needs_review";
-  configureNavi(session);
+  if (session.navi && !naviInitialized) {
+    const { initNavi } = await import("./navi.js");
+    initNavi({ api, openDialog, closeDialog, sourceLink, reviewerValue, text, titles, abstractButton, displayAbstract, clearAbstract });
+    naviInitialized = true;
+  }
+  if (session.staging) elements.environment.hidden = false;
+  document.getElementById("navi-open").hidden = !session.navi;
   showApp();
   await Promise.all([loadProgress(), loadQueue({ reset: true }), loadBookmarks(), loadReviewers()]);
 }
@@ -854,7 +867,7 @@ async function saveDecision(decision, reason, duplicateOf) {
     if (currentCandidate() === candidate) await transitionCurrentCandidate(() => state.queue.shift(), true);
     state.transitioning = false;
     updateCandidateControls(currentCandidate());
-    if (state.queue.length <= 5) await loadQueue();
+    if (state.queue.length && state.queue.length <= 5) await loadQueue();
   } catch (error) {
     state.transitioning = false;
     showToast(error.message);
@@ -924,12 +937,12 @@ elements["login-form"].addEventListener("submit", async (event) => {
   }
   button.disabled = true;
   try {
-    await api("/api/review/v1/session", {
+    const session = await api("/api/review/v1/session", {
       method: "POST", body: JSON.stringify({ token: token.value }),
     });
     token.value = "";
     if (token.type === "text") toggle.click();
-    await loadReview(await api("/api/review/v1/session"));
+    await loadReview(session);
   } catch (error) {
     showLogin(error.status === 401 ? "ログインできませんでした。管理トークンを確認してください。" : error.message);
   } finally {
@@ -966,7 +979,6 @@ elements["show-bookmarks"].addEventListener("click", async () => {
   elements["bookmark-results"].replaceChildren(text("p", "ブックマークを読み込んでいます…", "abstract-status"));
   try {
     await loadBookmarks();
-    renderBookmarks();
   } catch (error) {
     elements["bookmark-results"].replaceChildren(text("p", error.message, "abstract-status"));
   }
@@ -1011,7 +1023,6 @@ elements.reviewer.addEventListener("input", () => {
   elements.reviewer.setCustomValidity("");
   localStorage.setItem("candidate-reviewer", reviewerValue());
   updateBookmarkCount();
-  renderCandidate();
 });
 elements.reviewer.addEventListener("change", () => loadBookmarks().catch((error) => showToast(error.message)));
 elements["screening-hint"].addEventListener("change", () => {

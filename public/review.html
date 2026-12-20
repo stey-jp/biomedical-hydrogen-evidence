@@ -40,7 +40,7 @@
           <input type="text" value="review-admin" autocomplete="username" hidden readonly>
           <label for="admin-token" class="label">管理トークン</label>
           <div class="pw">
-            <input id="admin-token" class="input" type="password" minlength="32" maxlength="256" autocomplete="current-password" spellcheck="false" aria-describedby="token-help token-error" required>
+            <input id="admin-token" class="input" type="password" required minlength="32" maxlength="256" autocomplete="current-password" spellcheck="false" aria-describedby="token-help token-error" required>
             <button type="button" class="btn-icon" id="pw-toggle" aria-pressed="false" aria-label="管理トークンを表示"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#eye"/></svg></button>
           </div>
           <p class="error-text" id="token-error" role="alert" hidden></p>

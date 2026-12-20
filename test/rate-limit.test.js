@@ -17,14 +17,13 @@ test("rate limiter adapter exposes binding rejection", async () => {
   assert.equal(response.headers.get("retry-after"), "60");
 });
 
-test("anonymous rate-limit key is scoped", () => {
-  const request = new Request("https://example.test", { headers: { "x-real-ip": "192.0.2.1" } });
-  assert.equal(rateLimitKey(request, "mcp"), "mcp:anonymous:192.0.2.1");
-});
-
-test("authorization values are never placed directly in rate-limit keys", () => {
-  const request = new Request("https://example.test", { headers: { authorization: "Bearer private-token" } });
-  const key = rateLimitKey(request, "api");
-  assert.match(key, /^api:auth:[a-f0-9]{8}$/u);
-  assert.ok(!key.includes("private-token"));
+test("only the edge address and route scope identify a rate-limit bucket", () => {
+  const headers = { "cf-connecting-ip": "192.0.2.1" };
+  const key = (scope, extra) => rateLimitKey(new Request("https://example.test", {
+    headers: { ...headers, ...extra },
+  }), scope);
+  for (const scope of ["api", "review", "mcp"]) {
+    assert.equal(key(scope), scope + ":anonymous:192.0.2.1");
+    assert.equal(key(scope, { authorization: "Bearer test-only", "x-real-ip": "192.0.2.2" }), key(scope));
+  }
 });

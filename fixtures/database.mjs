@@ -1,11 +1,8 @@
 import { readFileSync, readdirSync } from "node:fs";
-
-// Run the real schema and triggers on CI (Node 22). The project also supports Node 20.
-const sqlite = await import("node:sqlite").catch(() => null);
-export const hasSQLite = Boolean(sqlite);
+import { DatabaseSync } from "node:sqlite";
 
 export function testDatabase(t) {
-  const db = new sqlite.DatabaseSync(":memory:");
+  const db = new DatabaseSync(":memory:");
   t.after(() => db.close());
   for (const file of readdirSync("migrations").filter(f => f.endsWith(".sql")).sort()) {
     db.exec(readFileSync("migrations/" + file, "utf8"));

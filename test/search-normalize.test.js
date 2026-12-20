@@ -5,6 +5,9 @@ import { normalizeSearchQuery, normalizeStructuredTerm } from "../src/search/nor
 test("Japanese aliases become canonical FTS terms", () => {
   const result = normalizeSearchQuery("水素吸入と認知症");
   assert.deepEqual(result.terms, ["inhalation", "dementia"]);
+  assert.deepEqual(normalizeSearchQuery("水素風呂 がん ガン 癌").terms, ["bath", "cancer"]);
+  assert.equal(normalizeSearchQuery("乳がん").canonical, "乳がん");
+  assert.equal(normalizeStructuredTerm("糖尿病"), "diabetes");
   assert.equal(result.ftsQuery, '"inhalation" AND "dementia"');
 });
 

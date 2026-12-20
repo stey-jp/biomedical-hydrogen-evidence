@@ -13,8 +13,7 @@ import {
 } from "./utils/rate-limit.js";
 import { errorResponse, jsonResponse } from "./utils/responses.js";
 
-const PUBLIC_DOCUMENT_CSP = "default-src 'self'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; connect-src 'self'; img-src 'self' data:";
-const REVIEW_DOCUMENT_CSP = "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; connect-src 'self'; img-src 'self' data:";
+const DOCUMENT_CSP = "default-src 'self'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; connect-src 'self'; img-src 'self' data:";
 
 function localDevelopmentHost(hostname) {
   return hostname === "localhost"
@@ -37,10 +36,10 @@ function httpsRedirect(request) {
   });
 }
 
-function securedDocument(response, contentSecurityPolicy, cacheControl) {
+function securedDocument(response, cacheControl) {
   const headers = new Headers(response.headers);
   if (cacheControl) headers.set("cache-control", cacheControl);
-  headers.set("content-security-policy", contentSecurityPolicy);
+  headers.set("content-security-policy", DOCUMENT_CSP);
   headers.set("strict-transport-security", "max-age=31536000");
   headers.set("referrer-policy", "no-referrer");
   headers.set("x-content-type-options", "nosniff");
@@ -79,12 +78,12 @@ async function reviewPage(request, env) {
   if (!env.ASSETS?.fetch) return errorResponse(request, 503, "assets_unavailable", "Review UI is unavailable.");
   const assetUrl = new URL("/review", request.url);
   const response = await env.ASSETS.fetch(new Request(assetUrl, request));
-  return securedDocument(response, REVIEW_DOCUMENT_CSP, "no-store");
+  return securedDocument(response, "no-store");
 }
 
 async function publicPage(request, env) {
   if (!env.ASSETS?.fetch) return errorResponse(request, 503, "assets_unavailable", "Web UI is unavailable.");
-  return securedDocument(await env.ASSETS.fetch(request), PUBLIC_DOCUMENT_CSP);
+  return securedDocument(await env.ASSETS.fetch(request));
 }
 
 export async function handleRequest(request, env, ctx = {}) {
@@ -154,7 +153,7 @@ export default {
       if (env.STAGING === "true") response.headers.set("x-robots-tag", "noindex, nofollow");
       return response;
     } catch (error) {
-      console.error("Unhandled request error", error instanceof Error ? error.message : "unknown");
+      console.error("Unhandled request error", error instanceof Error ? error.name : "unknown");
       return errorResponse(request, 500, "internal_error", "An unexpected error occurred.");
     }
   },

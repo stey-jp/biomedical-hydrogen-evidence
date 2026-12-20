@@ -191,10 +191,6 @@ function candidateKey(record) {
   return `title-year-sha256:${digest}`;
 }
 
-function mergeValue(current, incoming) {
-  return current ?? incoming ?? null;
-}
-
 export function mergeCandidates(records) {
   const validRecords = records.filter((item) => item.sourceIdentifier && item.sourceRecordUrl && item.title);
   const parents = validRecords.map((_, index) => index);
@@ -234,10 +230,15 @@ export function mergeCandidates(records) {
     const candidate = { ...first, sources, authors: [...first.authors] };
     for (const record of rest) {
       for (const field of ["doi", "pmid", "pmcid", "publicationYear", "publicationDate", "journal", "publisher", "language", "sourceRecordUrl"]) {
-        candidate[field] = mergeValue(candidate[field], record[field]);
+        candidate[field] ??= record[field] ?? null;
       }
-      candidate.authors = [...new Set([...candidate.authors, ...record.authors])];
-      if (record.title.length > candidate.title.length) candidate.title = record.title;
+      // Never concatenate citation styles. Preserve byline order and homonyms
+      // from the most complete source, keeping every original in sources.
+      if (record.authors.length > candidate.authors.length) candidate.authors = [...record.authors];
+      if (record.title !== "[Title unavailable]" &&
+          (candidate.title === "[Title unavailable]" || record.title.length > candidate.title.length)) {
+        candidate.title = record.title;
+      }
     }
     const screening = screeningHint(candidate.title);
     return {

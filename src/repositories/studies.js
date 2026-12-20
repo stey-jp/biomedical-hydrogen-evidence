@@ -217,7 +217,7 @@ export function createStudiesRepository(db) {
         db.prepare("SELECT DISTINCT administration_route AS value FROM interventions ORDER BY value"),
         db.prepare("SELECT DISTINCT condition_canonical AS value, disease_or_condition AS label FROM populations WHERE condition_canonical IS NOT NULL ORDER BY value"),
         db.prepare("SELECT MIN(publication_year) AS year_min, MAX(publication_year) AS year_max FROM studies"),
-        db.prepare(`SELECT a.public_id AS value, a.display_name AS label, COUNT(DISTINCT sa.study_id) AS study_count
+        db.prepare(`SELECT a.public_id AS value, a.display_name AS label, COUNT(*) AS study_count
           FROM authors a
           JOIN study_authors sa ON sa.author_id = a.id
           JOIN classifications c ON c.study_id = sa.study_id AND c.biomedical_relevance = 1
@@ -252,7 +252,7 @@ export function createStudiesRepository(db) {
       return rows(await db.prepare(`
         SELECT
           a.public_id, a.display_name, a.native_name, a.orcid,
-          COUNT(DISTINCT sa.study_id) AS study_count,
+          (SELECT COUNT(*) FROM study_authors sa WHERE sa.author_id = a.id) AS study_count,
           (
             SELECT CASE
               WHEN aa.department IS NULL THEN af.name
@@ -265,9 +265,7 @@ export function createStudiesRepository(db) {
             LIMIT 1
           ) AS primary_affiliation
         FROM authors a
-        LEFT JOIN study_authors sa ON sa.author_id = a.id
         WHERE ${conditions.join(" AND ")}
-        GROUP BY a.id
         ORDER BY a.display_name COLLATE NOCASE, a.id
         LIMIT ?
       `).bind(...bindings).all());

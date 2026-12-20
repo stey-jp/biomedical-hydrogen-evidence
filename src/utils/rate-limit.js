@@ -10,22 +10,10 @@ export function createRateLimiter(binding) {
   };
 }
 
-function opaqueKey(value) {
-  let hash = 2166136261;
-  for (let index = 0; index < value.length; index += 1) {
-    hash ^= value.charCodeAt(index);
-    hash = Math.imul(hash, 16777619);
-  }
-  return (hash >>> 0).toString(16).padStart(8, "0");
-}
-
+// None of the public routes authenticates a bearer token. Bucket by the edge
+// address, independently of any caller-supplied credentials or proxy headers.
 export function rateLimitKey(request, scope) {
-  const authorization = request.headers.get("authorization");
-  if (authorization) return `${scope}:auth:${opaqueKey(authorization)}`;
-  const client = request.headers.get("cf-connecting-ip")
-    ?? request.headers.get("x-real-ip")
-    ?? "local";
-  return `${scope}:anonymous:${client}`;
+  return scope + ":anonymous:" + (request.headers.get("cf-connecting-ip") ?? "local");
 }
 
 export function rateLimitedResponse(request, scope) {

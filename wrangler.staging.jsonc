@@ -7,8 +7,10 @@
   "compatibility_flags": [
     "nodejs_compat"
   ],
+  "minify": true,
+  "build": { "command": "node scripts/build-assets.mjs", "watch_dir": "./public" },
   "assets": {
-    "directory": "./public",
+    "directory": "./.generated/public",
     "binding": "ASSETS",
     "run_worker_first": [
       "/api/*",

@@ -5,7 +5,7 @@ export function currentMetricYear(now = Date.now()) {
 }
 
 function wait(milliseconds) {
-  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+  return new Promise(resolve => { setTimeout(resolve, milliseconds); });
 }
 
 export async function refreshJournalMetrics({
@@ -21,7 +21,7 @@ export async function refreshJournalMetrics({
   const refreshedAt = new Date(timestamp).toISOString();
   const staleBefore = new Date(timestamp - refreshIntervalMs).toISOString();
   const queue = await repository.getJournalMetricRefreshQueue({ metricYear, staleBefore, limit });
-  let refreshed = 0;
+  const records = [];
   let failed = 0;
   for (const [index, row] of queue.entries()) {
     if (index) await waitImpl(1_100);
@@ -35,7 +35,7 @@ export async function refreshJournalMetrics({
       failed++;
       continue;
     }
-    await repository.saveJournalMetrics([{
+    records.push({
       lookupTitleKey: row.lookup_title_key,
       lookupTitle: row.journal,
       matchedJournalTitle: result.journalTitle,
@@ -48,8 +48,8 @@ export async function refreshJournalMetrics({
       sourceUpdatedAt: result.sourceUpdatedAt,
       matchStatus: result.matchStatus,
       refreshedAt,
-    }]);
-    refreshed++;
+    });
   }
-  return { configured: true, metricYear, queued: queue.length, refreshed, failed };
+  if (records.length) await repository.saveJournalMetrics(records);
+  return { configured: true, metricYear, queued: queue.length, refreshed: records.length, failed };
 }

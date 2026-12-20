@@ -61,7 +61,7 @@ async function loginCookie(token = secret) {
 
 test("review session uses a signed, expiring HttpOnly cookie without retaining the admin token", async () => {
   assert.equal(await verifyAdminToken(secret, secret), true);
-  assert.equal(await verifyAdminToken("incorrect-token", secret), false);
+  for (const value of ["", "incorrect-token", secret + "x"]) assert.equal(await verifyAdminToken(value, secret), false);
 
   const value = await createReviewSession(secret, now);
   const sourceRequest = request("/review");
@@ -580,4 +580,14 @@ test("review bookmark writes reject cross-origin requests", async () => {
     }),
   }), { REVIEW_ADMIN_TOKEN: secret }, { repository: {}, now: () => now });
   assert.equal(response.status, 403);
+});
+
+test("review JSON is a bounded object, even without a content length", async () => {
+  const headers = { origin: "https://example.test", "content-type": "application/json; charset=utf-8" };
+  for (const body of ["null", "[]", JSON.stringify({ token: "字".repeat(4000) })]) {
+    const response = await handleReview(request("/api/review/v1/session", { method: "POST", headers, body }),
+      { REVIEW_ADMIN_TOKEN: secret });
+    assert.equal(response.status, 400);
+    assert.equal(response.headers.has("set-cookie"), false);
+  }
 });

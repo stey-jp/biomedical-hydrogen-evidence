@@ -33,7 +33,7 @@ async function main() {
     inputPath: plan.inputPath,
   });
   verifyPlan(plan, config, bundle);
-  const result = await runExtractionPlan({ plan, config, bundle });
+  const result = await runExtractionPlan({ plan, bundle });
   const outputDir = path.resolve(projectRoot, options.outputDir);
   await mkdir(outputDir, { recursive: true });
   const resultPath = path.join(outputDir, `${plan.publicId}.result.json`);

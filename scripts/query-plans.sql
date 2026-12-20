@@ -1,4 +1,8 @@
 -- Run after migrations and fixtures. Review for SEARCH/SCAN using the named indexes.
+EXPLAIN QUERY PLAN SELECT a.public_id, a.display_name,
+    (SELECT COUNT(*) FROM study_authors sa WHERE sa.author_id = a.id) AS study_count
+  FROM authors a WHERE a.public_id IS NOT NULL
+  ORDER BY a.display_name COLLATE NOCASE, a.id LIMIT 100;
 EXPLAIN QUERY PLAN SELECT id FROM studies WHERE public_id = 'BHE-FIXTURE-0001';
 EXPLAIN QUERY PLAN SELECT id FROM studies WHERE pmid = 'example';
 EXPLAIN QUERY PLAN SELECT id FROM studies WHERE doi = 'example';

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { hasSQLite, testDatabase } from "../fixtures/database.mjs";
+import { testDatabase } from "../fixtures/database.mjs";
 import test from "node:test";
 import { handleRequest } from "../src/index.js";
 import { createReviewSession } from "../src/review/auth.js";
@@ -45,7 +45,7 @@ async function setup(t) {
   return { db, request, json, preview };
 }
 
-test("private queue requires auth, same-origin, include, redistribution and exact confirmation", { skip: !hasSQLite }, async t => {
+test("private queue requires auth, same-origin, include, redistribution and exact confirmation", async t => {
   const { request, json, preview } = await setup(t);
   assert.equal((await request(admin + "candidates", null, { cookie: "" })).status, 401);
   assert.equal((await request(admin + "decision", input, { origin: "https://other.test" })).status, 403);
@@ -63,7 +63,7 @@ test("private queue requires auth, same-origin, include, redistribution and exac
   assert.equal((await json(navi + "meta/filters")).authors.length, 0);
 });
 
-test("one approval gates search, direct access, facets and stable pagination until withdrawn", { skip: !hasSQLite }, async t => {
+test("one approval gates search, direct access, facets and stable pagination until withdrawn", async t => {
   const { request, json, preview, db } = await setup(t);
   const proof = await preview();
   const { publicId } = await json(admin + "decision", proof);
@@ -89,6 +89,7 @@ test("one approval gates search, direct access, facets and stable pagination unt
     assert.deepEqual(filtered.data, [data]);
     assert.equal(filtered.nextCursor, null);
   }
+  assert.deepEqual((await json(navi + "search?query=水素風呂&condition=糖尿病")).data.map(row => row.condition.value), ["diabetes"]);
   const page = await json(navi + "search?limit=1");
   const next = await json(navi + "search?limit=1&cursor=" + page.nextCursor);
   assert.notEqual(page.data[0].publicId, next.data[0].publicId);
@@ -102,7 +103,7 @@ test("one approval gates search, direct access, facets and stable pagination unt
   assert.equal(db.prepare("SELECT count(*) n FROM studies").get().n, 0);
 });
 
-test("edits invalidate previews, active cards, and search terms even after re-inclusion", { skip: !hasSQLite }, async t => {
+test("edits invalidate previews, active cards, and search terms even after re-inclusion", async t => {
   const { request, json, preview, db } = await setup(t);
   const proof = await preview();
   db.exec("UPDATE study_candidates SET title='Updated' WHERE candidate_key='private-key'");

@@ -56,17 +56,6 @@ export class GeminiExtractionProvider extends ExtractionProvider {
       });
     }
     const text = findOutputText(payload);
-    if (!text) throw new ProviderRequestError(this.provider, { requestId, code: "provider_empty_output" });
-    return {
-      provider: this.provider,
-      model: payload.model ?? this.model,
-      modelVersion: payload.model ?? this.modelVersion,
-      externalRequestId: payload.id ?? requestId,
-      outputText: text,
-      usage: {
-        inputTokens: payload.usage?.total_input_tokens ?? null,
-        outputTokens: payload.usage?.total_output_tokens ?? null,
-      },
-    };
+    return this.result(payload, requestId, text, "total_");
   }
 }
