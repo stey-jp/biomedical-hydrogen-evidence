@@ -24,7 +24,7 @@ test("shared search service normalizes Japanese query and structured aliases", a
       return { rows: [], nextCursor: null };
     },
   }));
-  const result = await service.searchStudies({
+  const result = await service.searchPage({
     query: "水素水のヒトRCT",
     studyDesign: "RCT",
     limit: 5,
@@ -103,7 +103,7 @@ test("author filter uses a stable author ID and summaries include author names",
       };
     },
   }));
-  const result = await service.searchStudies({ authorId: "BHE-AUTHOR-FIXTURE-0001" });
+  const result = await service.searchPage({ authorId: "BHE-AUTHOR-FIXTURE-0001" });
   assert.equal(received.authorId, "BHE-AUTHOR-FIXTURE-0001");
   assert.deepEqual(result.data[0].authors, ["Synthetic Author A", "Synthetic Author B"]);
 });

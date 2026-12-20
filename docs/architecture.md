@@ -17,7 +17,7 @@ Cloudflare Worker
                      ├─ DeepL API Free + Europe PMC / Crossref / publisher APIs / OpenAlex / OpenAIRE
                      └─ OpenAI Responses API（選択したブックマークの口語訳）
 
-iOS / Android ── HTTPS GET ──► first-party REST API
+iOS / Android ── HTTPS JSON POST / GET ──► first-party REST API
 ```
 
 Web、REST、MCPは`searchStudies()`、`getStudy()`、`getEvidence()`を共有し、MCPからRESTへ自己HTTP接続しません。
@@ -59,7 +59,11 @@ D1 structured Evidence + immutable review history
 3. Routeが入力を検証し、shared serviceへ渡す。
 4. Serviceがalias normalizationとAPI representationへのmappingを行う。
 5. RepositoryがD1 prepared statementsだけを実行する。
-6. Cache-ControlとETagを付け、短時間の再利用を許可する。
+6. 公開検索はno-storeで返す。
+
+## 医学用語と公開制御
+
+[接続仕様と運用手順](terminology.md) を参照。公開経路では許諾済みの現行版を public_studies から取得する。公開APIとMCPは送信元・拠点・日次総量を制限し、制限が機能しないときは停止する。
 
 ## D1 model
 
@@ -85,7 +89,7 @@ MCP SDK v2の`McpServer` factoryをrequestごとに作り、Cloudflare Agents SD
 
 ## Rate limiting
 
-`API_RATE_LIMITER`と`MCP_RATE_LIMITER`は別namespaceです。binding固有の処理はadapterへ隔離し、local/testでbindingがなければallow fallbackにします。本番bindingはCloudflare location単位のeventually consistentなabuse controlで、厳密な課金meterではありません。
+`API_RATE_LIMITER`と`MCP_RATE_LIMITER`は別namespaceです。binding固有の処理はadapterへ隔離し、公開経路はbinding必須です。本番bindingはCloudflare location単位のeventually consistentなabuse controlで、厳密な課金meterではありません。
 
 ## AI extraction boundary
 
@@ -95,4 +99,4 @@ Machine consensusは`machine_extracted`、`machine_checked`、`needs_human_revie
 
 ## Security
 
-一般公開APIはread-only、same-origin Webと公式native clients向けです。本番のHTML/API HTTP requestはHTTPSへ恒久redirectし、HTMLにはHSTS、CSP、frame/referrer/permission制限を付与します。非公開review routeは別Rate Limiting binding、32文字以上のCloudflare Secret、30日で失効するHMAC署名済み`Secure` / `HttpOnly` / `SameSite=Strict` Cookie、same-origin write検査で保護します。SQL parameter binding、入力長、enum、年範囲、limit、cursor、public IDを検証します。candidate screeningは公開studyへの昇格を行わず、candidate snapshot hashと変更前statusをimmutable eventへ記録します。reviewer identifierはD1の非公開監査履歴と認証済みexportだけに保持し、一般公開APIへ返しません。native clientsもHTTPS GETだけを使用します。Provider secret、`DEEPL_API_KEY`、`OPENAI_REVIEW_API_KEY`はCloudflare Secretsまたはlocal `.dev.vars`を使い、Git・D1・ブラウザへ保存しません。
+一般公開APIはread-only、same-origin Webと公式native clients向けです。本番のHTML/API HTTP requestはHTTPSへ恒久redirectし、HTMLにはHSTS、CSP、frame/referrer/permission制限を付与します。非公開review routeは別Rate Limiting binding、32文字以上のCloudflare Secret、30日で失効するHMAC署名済み`Secure` / `HttpOnly` / `SameSite=Strict` Cookie、same-origin write検査で保護します。SQL parameter binding、入力長、enum、年範囲、limit、cursor、public IDを検証します。candidate screeningは公開studyへの昇格を行わず、candidate snapshot hashと変更前statusをimmutable eventへ記録します。reviewer identifierはD1の非公開監査履歴と認証済みexportだけに保持し、一般公開APIへ返しません。native clientsも検索はJSON POST、詳細はHTTPS GETを使用します。Provider secret、`DEEPL_API_KEY`、`OPENAI_REVIEW_API_KEY`はCloudflare Secretsまたはlocal `.dev.vars`を使い、Git・D1・ブラウザへ保存しません。

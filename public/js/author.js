@@ -89,10 +89,6 @@ function renderAuthor(author) {
     ["ORCID", orcidUrl ? link(author.orcid, orcidUrl) : author.orcid],
     ["プロフィール", profileUrl ? link("外部プロフィール", profileUrl) : null],
   ]));
-  const filterLink = link("この著者の研究だけを検索", `/?authorId=${encodeURIComponent(author.publicId)}`);
-  const filterParagraph = element("p");
-  filterParagraph.append(filterLink);
-  overview.append(filterParagraph);
   fragment.append(overview);
 
   const affiliations = section("所属");

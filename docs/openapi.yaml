@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: Biomedical Hydrogen Evidence first-party API
-  version: 0.1.0
-  description: Read-only API used by the official Web and future official clients. It is not advertised as a public developer platform.
+  version: 1.0.0
+  description: Read-only API used by the official Web and official clients. It is not advertised as a public developer platform.
 servers:
   - url: /
 paths:
@@ -21,49 +21,237 @@ paths:
                   database: { const: reachable }
                   queryTimeAi: { const: false }
         '503': { $ref: '#/components/responses/Error' }
+  /api/v1/suggest:
+    post:
+      operationId: suggest
+      description: Read-only JSON. Send conditions in the body only (16 KiB maximum). Responses are never cached.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Input' }
+      responses:
+        '200':
+          description: Suggestions
+          headers:
+            Cache-Control: { schema: { const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Suggestions' }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/v1/normalize:
+    post:
+      operationId: normalize
+      description: Read-only JSON. Send conditions in the body only (16 KiB maximum). Responses are never cached.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Input' }
+      responses:
+        '200':
+          description: Normalization
+          headers:
+            Cache-Control: { schema: { const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Normalization' }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/v1/diseases:
+    get:
+      summary: Read diseases from the active dictionary
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - { name: locale, in: query, schema: { $ref: '#/components/schemas/Locale' } }
+      responses:
+        '200':
+          description: Dictionary data
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, dictionaryVersion, pagination]
+                properties:
+                  dictionaryVersion: { type: string }
+                  pagination: { $ref: '#/components/schemas/Page' }
+                  data: { type: array, items: { $ref: '#/components/schemas/Concept' } }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/v1/symptoms:
+    get:
+      summary: Read symptoms from the active dictionary
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - { name: locale, in: query, schema: { $ref: '#/components/schemas/Locale' } }
+      responses:
+        '200':
+          description: Dictionary data
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, dictionaryVersion, pagination]
+                properties:
+                  dictionaryVersion: { type: string }
+                  pagination: { $ref: '#/components/schemas/Page' }
+                  data: { type: array, items: { $ref: '#/components/schemas/Concept' } }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/v1/body-parts:
+    get:
+      summary: Read body-parts from the active dictionary
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - { name: locale, in: query, schema: { $ref: '#/components/schemas/Locale' } }
+      responses:
+        '200':
+          description: Dictionary data
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, dictionaryVersion, pagination]
+                properties:
+                  dictionaryVersion: { type: string }
+                  pagination: { $ref: '#/components/schemas/Page' }
+                  data: { type: array, items: { $ref: '#/components/schemas/Concept' } }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/v1/rare-diseases:
+    get:
+      summary: Read rare-diseases from the active dictionary
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - { name: locale, in: query, schema: { $ref: '#/components/schemas/Locale' } }
+      responses:
+        '200':
+          description: Dictionary data
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, dictionaryVersion, pagination]
+                properties:
+                  dictionaryVersion: { type: string }
+                  pagination: { $ref: '#/components/schemas/Page' }
+                  data: { type: array, items: { $ref: '#/components/schemas/Concept' } }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/v1/terminology/{id}:
+    get:
+      summary: Read terminology/{id} from the active dictionary
+      parameters:
+        - { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+        - { name: locale, in: query, schema: { $ref: '#/components/schemas/Locale' } }
+      responses:
+        '200':
+          description: Dictionary data
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, dictionaryVersion]
+                properties:
+                  dictionaryVersion: { type: string }
+                  data: { $ref: '#/components/schemas/Concept' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/v1/meta/sources:
+    get:
+      summary: Read meta/sources from the active dictionary
+      responses:
+        '200':
+          description: Dictionary data
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, dictionaryVersion]
+                properties:
+                  dictionaryVersion: { type: string }
+                  data: { type: array, items: { $ref: '#/components/schemas/Source' } }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Error' }
   /api/v1/search:
-    get:
-      summary: Search stored biomedical molecular-hydrogen evidence
-      parameters:
-        - $ref: '#/components/parameters/Query'
-        - $ref: '#/components/parameters/SpeciesType'
-        - $ref: '#/components/parameters/StudyDesign'
-        - $ref: '#/components/parameters/AdministrationRoute'
-        - $ref: '#/components/parameters/Condition'
-        - $ref: '#/components/parameters/AuthorId'
-        - $ref: '#/components/parameters/YearFrom'
-        - $ref: '#/components/parameters/YearTo'
-        - $ref: '#/components/parameters/HumanVerifiedOnly'
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+    post:
+      operationId: search
+      description: Read-only JSON. Send conditions in the body only (16 KiB maximum). Responses are never cached.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SearchInput' }
       responses:
-        '200': { $ref: '#/components/responses/SearchResults' }
+        '200':
+          description: Results
+          headers:
+            Cache-Control: { schema: { const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Results' }
         '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/RateLimited' }
-  /api/v1/studies:
-    get:
-      summary: List stored studies using the same filters and cursor pagination as search
-      parameters:
-        - $ref: '#/components/parameters/Query'
-        - $ref: '#/components/parameters/SpeciesType'
-        - $ref: '#/components/parameters/StudyDesign'
-        - $ref: '#/components/parameters/AdministrationRoute'
-        - $ref: '#/components/parameters/Condition'
-        - $ref: '#/components/parameters/AuthorId'
-        - $ref: '#/components/parameters/YearFrom'
-        - $ref: '#/components/parameters/YearTo'
-        - $ref: '#/components/parameters/HumanVerifiedOnly'
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
-      responses:
-        '200': { $ref: '#/components/responses/SearchResults' }
-        '400': { $ref: '#/components/responses/Error' }
-        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Error' }
   /api/v1/authors:
+    post:
+      operationId: searchAuthors
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                query: { type: string, maxLength: 120 }
+                limit: { type: integer, minimum: 1, maximum: 100 }
+      responses:
+        '200':
+          description: Author search
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, query, limit]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/AuthorSummary' } }
+                  query: { type: string }
+                  limit: { type: integer }
+        '400': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Error' }
     get:
       summary: List authors represented in the stored study database
       parameters:
-        - $ref: '#/components/parameters/AuthorQuery'
         - $ref: '#/components/parameters/AuthorLimit'
       responses:
         '200':
@@ -151,36 +339,6 @@ paths:
         '429': { $ref: '#/components/responses/RateLimited' }
 components:
   parameters:
-    Query:
-      name: query
-      in: query
-      schema: { type: string, maxLength: 200 }
-    SpeciesType:
-      name: speciesType
-      in: query
-      schema: { type: string, enum: [human, animal, in_vitro, review, other] }
-    StudyDesign:
-      name: studyDesign
-      in: query
-      schema: { type: string, maxLength: 80 }
-    AdministrationRoute:
-      name: administrationRoute
-      in: query
-      schema: { type: string, enum: [inhalation, hydrogen_rich_water, bath, saline, injection, topical, dialysis, other] }
-    Condition:
-      name: condition
-      in: query
-      schema: { type: string, maxLength: 120 }
-    AuthorId:
-      name: authorId
-      in: query
-      description: Stable author ID returned by the author directory or filter metadata.
-      schema: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]*$', maxLength: 80 }
-    AuthorQuery:
-      name: query
-      in: query
-      description: Case-insensitive partial match against display name, native name, or ORCID.
-      schema: { type: string, maxLength: 120 }
     AuthorLimit:
       name: limit
       in: query
@@ -190,18 +348,6 @@ components:
       in: path
       required: true
       schema: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]*$', maxLength: 80 }
-    YearFrom:
-      name: yearFrom
-      in: query
-      schema: { type: integer, minimum: 1800, maximum: 2200 }
-    YearTo:
-      name: yearTo
-      in: query
-      schema: { type: integer, minimum: 1800, maximum: 2200 }
-    HumanVerifiedOnly:
-      name: humanVerifiedOnly
-      in: query
-      schema: { type: boolean, default: false }
     Limit:
       name: limit
       in: query
@@ -216,29 +362,8 @@ components:
       required: true
       schema: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]*$', maxLength: 80 }
   responses:
-    SearchResults:
-      description: Cursor-paginated results
-      content:
-        application/json:
-          schema:
-            type: object
-            required: [data, pagination, query]
-            properties:
-              data:
-                type: array
-                items: { $ref: '#/components/schemas/StudySummary' }
-              pagination:
-                type: object
-                properties:
-                  limit: { type: integer }
-                  nextCursor: { type: [string, 'null'] }
-              query:
-                type: object
-                properties:
-                  original: { type: string }
-                  normalized: { type: string }
     Error:
-      description: Error response
+      description: invalid_request (400), term_not_found or study_not_found (404), route_conflict or cursor_expired (409), rate_limit_exceeded (429), unavailable (503)
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -251,6 +376,176 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
   schemas:
+    Id: { type: string, maxLength: 80, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]*$' }
+    Locale: { enum: [ja, en, zh-Hans, zh-Hant], default: ja }
+    Term:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [diseaseId]
+          properties:
+            diseaseId: { $ref: '#/components/schemas/Id' }
+        - type: object
+          additionalProperties: false
+          anyOf: [{ required: [symptomId] }, { required: [bodyPartId] }]
+          properties:
+            symptomId: { $ref: '#/components/schemas/Id' }
+            bodyPartId: { $ref: '#/components/schemas/Id' }
+            side: { enum: [left, right, bilateral] }
+    Group:
+      type: object
+      additionalProperties: false
+      required: [mode, terms]
+      properties:
+        mode: { enum: [any, all] }
+        terms: { type: array, minItems: 1, maxItems: 4, items: { $ref: '#/components/schemas/Term' } }
+    Input:
+      type: object
+      additionalProperties: false
+      properties:
+        locale: { $ref: '#/components/schemas/Locale' }
+        query: { type: string, maxLength: 200, description: Unselected text in UTF-16 units }
+        groups: { type: array, maxItems: 6, items: { $ref: '#/components/schemas/Group' }, description: AND across groups. At most 12 terms total. }
+        administrationRoute: { enum: [inhalation, hydrogen_rich_water, bath, saline, injection, topical, dialysis, other] }
+    SearchInput:
+      type: object
+      additionalProperties: false
+      properties:
+        locale: { $ref: '#/components/schemas/Locale' }
+        query: { type: string, maxLength: 200 }
+        groups: { type: array, maxItems: 6, items: { $ref: '#/components/schemas/Group' }, description: Up to 12 terms total including parsed terms }
+        administrationRoute: { enum: [inhalation, hydrogen_rich_water, bath, saline, injection, topical, dialysis, other] }
+        speciesType: { enum: [human, animal, in_vitro, review, other] }
+        studyDesign: { type: string, maxLength: 80 }
+        condition: { type: string, maxLength: 120 }
+        authorId: { $ref: '#/components/schemas/Id' }
+        yearFrom: { type: integer, minimum: 1800, maximum: 2200 }
+        yearTo: { type: integer, minimum: 1800, maximum: 2200 }
+        humanVerifiedOnly: { type: boolean, default: false }
+        keywordOnly: { type: boolean, default: false, description: Send unselected text directly to keyword search. Explicit filters still apply. }
+        rareDiseaseOnly: { type: boolean, default: false }
+        limit: { type: integer, minimum: 1, maximum: 20, default: 10 }
+        cursor: { type: string, maxLength: 200 }
+    Designation:
+      type: object
+      required: [number, officialName, validFrom, source]
+      properties:
+        number: { type: integer }
+        officialName: { type: string }
+        validFrom: { type: string }
+        validUntil: { type: [string, 'null'] }
+        source: { type: string }
+    Concept:
+      type: object
+      required: [id, kind, label, designations]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        kind: { enum: [disease, symptom, bodyPart] }
+        label: { type: string }
+        designations: { type: array, items: { $ref: '#/components/schemas/Designation' } }
+        names:
+          type: array
+          items:
+            type: object
+            required: [text, locale, type, source]
+            properties:
+              text: { type: string }
+              locale: { $ref: '#/components/schemas/Locale' }
+              type: { enum: [preferred, reading, exact, alias, unverified] }
+              source: { type: string }
+        externalIds: { type: array, items: { type: string } }
+        parents: { type: array, items: { type: string } }
+    Source:
+      type: object
+      required: [id, publisher, title, url, version, retrieved, license, licenseUrl, changes]
+      properties:
+        id: { type: string }
+        publisher: { type: string }
+        title: { type: string }
+        url: { type: string }
+        version: { type: string }
+        retrieved: { type: string }
+        license: { type: string }
+        licenseUrl: { type: string }
+        changes: { type: string }
+        checksum: { type: string }
+    Suggestion:
+      type: object
+      required: [kind, label, group, replaceRange]
+      properties:
+        kind: { enum: [disease, symptom, bodyPart, combination] }
+        label: { type: string }
+        group: { $ref: '#/components/schemas/Group' }
+        alias: { type: string }
+        designations: { type: array, items: { $ref: '#/components/schemas/Designation' } }
+        replaceGroupIndex: { type: integer, minimum: 0, description: Replace this zero-based group instead of appending }
+        replaceRange:
+          description: Half-open UTF-16 offsets into the original query
+          type: object
+          required: [start, end]
+          properties:
+            start: { type: integer }
+            end: { type: integer }
+    Suggestions:
+      type: object
+      required: [data, dictionaryVersion]
+      properties:
+        data: { type: array, maxItems: 6, items: { $ref: '#/components/schemas/Suggestion' } }
+        dictionaryVersion: { type: string }
+    Normalization:
+      type: object
+      required: [groups, remainingQuery, administrationRoute, ambiguities, dictionaryVersion]
+      properties:
+        dictionaryVersion: { type: string }
+        groups: { type: array, items: { $ref: '#/components/schemas/Group' } }
+        remainingQuery: { type: string }
+        administrationRoute: { type: [string, 'null'] }
+        ambiguities: { type: array, items: { type: object, required: [text, options], properties: { text: { type: string }, options: { type: array, items: { $ref: '#/components/schemas/Group' } } } } }
+    Page:
+      type: object
+      required: [limit, nextCursor]
+      properties:
+        limit: { type: integer }
+        nextCursor: { type: [string, 'null'] }
+    Results:
+      type: object
+      required: [data, pagination, query, meta]
+      properties:
+        data:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/StudySummary'
+              - type: object
+                required: [matches, recordKind]
+                properties:
+                  recordKind: { const: published }
+                  matches:
+                    type: array
+                    items:
+                      type: object
+                      required: [term, label, designations]
+                      properties:
+                        term: { $ref: '#/components/schemas/Term' }
+                        label: { type: string }
+                        designations: { type: array, items: { $ref: '#/components/schemas/Designation' } }
+        pagination: { $ref: '#/components/schemas/Page' }
+        query:
+          type: object
+          required: [original, normalized]
+          properties:
+            original: { type: string }
+            normalized: { type: string }
+            interpretation: { $ref: '#/components/schemas/Normalization' }
+        meta:
+          type: object
+          required: [dictionaryVersion, coverage, corpusState, relaxations]
+          properties:
+            dictionaryVersion: { type: string }
+            attribution: { $ref: '#/components/schemas/Source' }
+            coverage: { enum: [complete, partial, unavailable], description: Only complete supports interpreting an empty page as zero confirmed hits across the corpus. }
+            corpusState: { enum: [ready, empty, unknown] }
+            relaxations: { type: array, items: { enum: [omitSide, omitBodyPart, keywordSearch] } }
     StudySummary:
       type: object
       required: [publicId, title, publicationYear, speciesType, studyDesign, administrationRoutes, verificationStatus]
@@ -264,8 +559,7 @@ components:
         administrationRoutes: { type: array, items: { type: string } }
         authors: { type: array, items: { type: string } }
         verificationStatus: { type: string }
-        recordKind: { type: string, enum: [published, fixture] }
-        fixtureNotice: { type: [string, 'null'] }
+        recordKind: { type: string, const: published }
     AuthorSummary:
       type: object
       required: [publicId, name, studyCount]
@@ -323,8 +617,7 @@ components:
         safety: { type: [object, 'null'] }
         researchTransparency: { type: [object, 'null'] }
         verification: { $ref: '#/components/schemas/StudyVerification' }
-        recordKind: { type: string, enum: [published, fixture] }
-        fixtureNotice: { type: [string, 'null'] }
+        recordKind: { type: string, const: published }
     Evidence:
       type: object
       required: [fieldName, sourceDocument, sourceType, section, rightsStatus, verification]

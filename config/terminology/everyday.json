@@ -1,0 +1,742 @@
+{
+  "version": "2026.12.20.1",
+  "source": "project",
+  "status": "original",
+  "basis": "Project-authored lexical forms and constrained compositions. No clinical inference.",
+  "concepts": [
+    {
+      "id": "d-parkinson",
+      "kind": "disease",
+      "ja": "パーキンソン病",
+      "reading": "ぱーきんそんびょう",
+      "en": "Parkinson disease",
+      "zh-Hans": "帕金森病",
+      "zh-Hant": "帕金森病",
+      "exact": [
+        "MONDO:0005180"
+      ],
+      "aliases": [
+        "Parkinson's disease",
+        "parkinson_disease"
+      ]
+    },
+    {
+      "id": "d-parkinsonism",
+      "kind": "disease",
+      "ja": "パーキンソン症候群",
+      "reading": "ぱーきんそんしょうこうぐん",
+      "en": "parkinsonism",
+      "zh-Hans": "帕金森综合征",
+      "zh-Hant": "帕金森綜合症",
+      "exact": [
+        "MONDO:0021095"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "d-dementia",
+      "kind": "disease",
+      "ja": "認知症",
+      "reading": "にんちしょう",
+      "en": "dementia",
+      "zh-Hans": "痴呆",
+      "zh-Hant": "失智症",
+      "exact": [
+        "MONDO:0001627"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "d-alzheimer",
+      "kind": "disease",
+      "ja": "アルツハイマー病",
+      "reading": "あるつはいまーびょう",
+      "en": "Alzheimer disease",
+      "zh-Hans": "阿尔茨海默病",
+      "zh-Hant": "阿爾茨海默病",
+      "exact": [
+        "MONDO:0004975"
+      ],
+      "aliases": [
+        "Alzheimer's disease",
+        "アルツハイマー型認知症"
+      ]
+    },
+    {
+      "id": "s-numbness",
+      "kind": "symptom",
+      "ja": "しびれ",
+      "reading": "しびれ",
+      "en": "numbness",
+      "zh-Hans": "麻木",
+      "zh-Hant": "麻木",
+      "exact": [],
+      "aliases": [
+        "痺れ",
+        "しびれる",
+        "しびれている",
+        "麻"
+      ]
+    },
+    {
+      "id": "s-pain",
+      "kind": "symptom",
+      "ja": "痛み",
+      "reading": "いたみ",
+      "en": "pain",
+      "zh-Hans": "疼痛",
+      "zh-Hant": "疼痛",
+      "exact": [
+        "SYMP:0000099",
+        "MESH:D010146"
+      ],
+      "aliases": [
+        "痛い",
+        "いたい",
+        "痛",
+        "疼"
+      ]
+    },
+    {
+      "id": "s-headache",
+      "kind": "symptom",
+      "ja": "頭痛",
+      "reading": "ずつう",
+      "en": "headache",
+      "zh-Hans": "头痛",
+      "zh-Hant": "頭痛",
+      "exact": [
+        "SYMP:0000504",
+        "MESH:D006261"
+      ],
+      "aliases": [
+        "頭が痛い",
+        "あたまがいたい"
+      ]
+    },
+    {
+      "id": "s-dizziness",
+      "kind": "symptom",
+      "ja": "めまい",
+      "reading": "めまい",
+      "en": "dizziness",
+      "zh-Hans": "头晕",
+      "zh-Hant": "頭暈",
+      "exact": [
+        "SYMP:0000610",
+        "MESH:D004244"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "s-vertigo",
+      "kind": "symptom",
+      "ja": "回転性めまい",
+      "reading": "かいてんせいめまい",
+      "en": "vertigo",
+      "zh-Hans": "眩晕",
+      "zh-Hant": "眩暈",
+      "exact": [
+        "SYMP:0000399",
+        "MESH:D014717"
+      ],
+      "aliases": [
+        "目が回る",
+        "めがまわる"
+      ]
+    },
+    {
+      "id": "s-unsteady",
+      "kind": "symptom",
+      "ja": "ふらつき",
+      "reading": "ふらつき",
+      "en": "unsteadiness",
+      "zh-Hans": "不稳",
+      "zh-Hant": "不穩",
+      "exact": [],
+      "aliases": [
+        "ふらふらする"
+      ]
+    },
+    {
+      "id": "s-tingling",
+      "kind": "symptom",
+      "ja": "ピリピリ感",
+      "reading": "ぴりぴりかん",
+      "en": "paresthesia",
+      "zh-Hans": "感觉异常",
+      "zh-Hant": "感覺異常",
+      "exact": [
+        "SYMP:0000435",
+        "MESH:D010292"
+      ],
+      "aliases": [
+        "異常感覚",
+        "tingling"
+      ]
+    },
+    {
+      "id": "s-reduced",
+      "kind": "symptom",
+      "ja": "感覚の鈍さ",
+      "reading": "かんかくのにぶさ",
+      "en": "hypoesthesia",
+      "zh-Hans": "感觉减退",
+      "zh-Hant": "感覺減退",
+      "exact": [
+        "SYMP:0000834",
+        "MESH:D006987"
+      ],
+      "aliases": [
+        "感覚鈍麻"
+      ]
+    },
+    {
+      "id": "s-edema",
+      "kind": "symptom",
+      "ja": "むくみ",
+      "reading": "むくみ",
+      "en": "edema",
+      "zh-Hans": "水肿",
+      "zh-Hant": "水腫",
+      "exact": [
+        "SYMP:0000538",
+        "MESH:D004487"
+      ],
+      "aliases": [
+        "むくむ",
+        "浮腫"
+      ]
+    },
+    {
+      "id": "s-itch",
+      "kind": "symptom",
+      "ja": "かゆみ",
+      "reading": "かゆみ",
+      "en": "itching",
+      "zh-Hans": "瘙痒",
+      "zh-Hant": "瘙癢",
+      "exact": [
+        "SYMP:0000432",
+        "MESH:D011537"
+      ],
+      "aliases": [
+        "痒み",
+        "かゆい"
+      ]
+    },
+    {
+      "id": "s-stiffness",
+      "kind": "symptom",
+      "ja": "こわばり",
+      "reading": "こわばり",
+      "en": "stiffness",
+      "zh-Hans": "僵硬",
+      "zh-Hant": "僵硬",
+      "exact": [],
+      "aliases": []
+    },
+    {
+      "id": "s-fatigue",
+      "kind": "symptom",
+      "ja": "だるさ",
+      "reading": "だるさ",
+      "en": "fatigue",
+      "zh-Hans": "疲劳",
+      "zh-Hant": "疲勞",
+      "exact": [
+        "SYMP:0019177",
+        "MESH:D005221"
+      ],
+      "aliases": [
+        "倦怠感",
+        "だるい"
+      ]
+    },
+    {
+      "id": "s-nausea",
+      "kind": "symptom",
+      "ja": "吐き気",
+      "reading": "はきけ",
+      "en": "nausea",
+      "zh-Hans": "恶心",
+      "zh-Hant": "噁心",
+      "exact": [
+        "SYMP:0000458",
+        "MESH:D009325"
+      ],
+      "aliases": [
+        "悪心"
+      ]
+    },
+    {
+      "id": "s-dyspnea",
+      "kind": "symptom",
+      "ja": "息切れ",
+      "reading": "いきぎれ",
+      "en": "dyspnea",
+      "zh-Hans": "呼吸困难",
+      "zh-Hant": "呼吸困難",
+      "exact": [
+        "SYMP:0019153",
+        "MESH:D004417"
+      ],
+      "aliases": [
+        "shortness of breath"
+      ]
+    },
+    {
+      "id": "b-head",
+      "kind": "bodyPart",
+      "ja": "頭",
+      "reading": "あたま",
+      "en": "head",
+      "zh-Hans": "头",
+      "zh-Hant": "頭",
+      "exact": [
+        "MESH:D006257"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "b-face",
+      "kind": "bodyPart",
+      "ja": "顔",
+      "reading": "かお",
+      "en": "face",
+      "zh-Hans": "面部",
+      "zh-Hant": "面部",
+      "exact": [
+        "MESH:D005145"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "b-eye",
+      "kind": "bodyPart",
+      "ja": "目",
+      "reading": "め",
+      "en": "eye",
+      "zh-Hans": "眼",
+      "zh-Hant": "眼",
+      "exact": [
+        "MESH:D005123"
+      ],
+      "aliases": [
+        "眼"
+      ]
+    },
+    {
+      "id": "b-ear",
+      "kind": "bodyPart",
+      "ja": "耳",
+      "reading": "みみ",
+      "en": "ear",
+      "zh-Hans": "耳",
+      "zh-Hant": "耳",
+      "exact": [
+        "MESH:D004423"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "b-neck",
+      "kind": "bodyPart",
+      "ja": "首",
+      "reading": "くび",
+      "en": "neck",
+      "zh-Hans": "颈部",
+      "zh-Hant": "頸部",
+      "exact": [
+        "MESH:D009333"
+      ],
+      "aliases": [
+        "頸部"
+      ]
+    },
+    {
+      "id": "b-shoulder",
+      "kind": "bodyPart",
+      "ja": "肩",
+      "reading": "かた",
+      "en": "shoulder",
+      "zh-Hans": "肩",
+      "zh-Hant": "肩",
+      "exact": [
+        "MESH:D012782"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "b-arm",
+      "kind": "bodyPart",
+      "ja": "腕",
+      "reading": "うで",
+      "en": "arm",
+      "zh-Hans": "手臂",
+      "zh-Hant": "手臂",
+      "exact": [
+        "MESH:D001132"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "b-elbow",
+      "kind": "bodyPart",
+      "ja": "肘",
+      "reading": "ひじ",
+      "en": "elbow",
+      "zh-Hans": "肘",
+      "zh-Hant": "肘",
+      "exact": [
+        "MESH:D004550"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "b-wrist",
+      "kind": "bodyPart",
+      "ja": "手首",
+      "reading": "てくび",
+      "en": "wrist",
+      "zh-Hans": "手腕",
+      "zh-Hant": "手腕",
+      "exact": [
+        "MESH:D014953"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "b-hand",
+      "kind": "bodyPart",
+      "ja": "手",
+      "reading": "て",
+      "en": "hand",
+      "zh-Hans": "手",
+      "zh-Hant": "手",
+      "exact": [
+        "MESH:D006225"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "b-finger",
+      "kind": "bodyPart",
+      "ja": "手指",
+      "reading": "てゆび",
+      "en": "finger",
+      "zh-Hans": "手指",
+      "zh-Hant": "手指",
+      "exact": [
+        "MESH:D005385"
+      ],
+      "aliases": [
+        "指",
+        "ゆび"
+      ]
+    },
+    {
+      "id": "b-fingertip",
+      "kind": "bodyPart",
+      "ja": "指先",
+      "reading": "ゆびさき",
+      "en": "fingertip",
+      "zh-Hans": "指尖",
+      "zh-Hant": "指尖",
+      "exact": [],
+      "aliases": []
+    },
+    {
+      "id": "b-chest",
+      "kind": "bodyPart",
+      "ja": "胸",
+      "reading": "むね",
+      "en": "chest",
+      "zh-Hans": "胸",
+      "zh-Hant": "胸",
+      "exact": [],
+      "aliases": []
+    },
+    {
+      "id": "b-back",
+      "kind": "bodyPart",
+      "ja": "背中",
+      "reading": "せなか",
+      "en": "back",
+      "zh-Hans": "背部",
+      "zh-Hant": "背部",
+      "exact": [
+        "MESH:D001415"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "b-abdomen",
+      "kind": "bodyPart",
+      "ja": "腹",
+      "reading": "はら",
+      "en": "abdomen",
+      "zh-Hans": "腹部",
+      "zh-Hant": "腹部",
+      "exact": [
+        "MESH:D000005"
+      ],
+      "aliases": [
+        "おなか",
+        "腹部"
+      ]
+    },
+    {
+      "id": "b-lowback",
+      "kind": "bodyPart",
+      "ja": "腰",
+      "reading": "こし",
+      "en": "low back",
+      "zh-Hans": "腰",
+      "zh-Hant": "腰",
+      "exact": [],
+      "aliases": [
+        "lower back"
+      ]
+    },
+    {
+      "id": "b-hip",
+      "kind": "bodyPart",
+      "ja": "股関節",
+      "reading": "こかんせつ",
+      "en": "hip joint",
+      "zh-Hans": "髋关节",
+      "zh-Hant": "髖關節",
+      "exact": [
+        "MESH:D006621"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "b-thigh",
+      "kind": "bodyPart",
+      "ja": "太もも",
+      "reading": "ふともも",
+      "en": "thigh",
+      "zh-Hans": "大腿",
+      "zh-Hant": "大腿",
+      "exact": [
+        "MESH:D013848"
+      ],
+      "aliases": [
+        "大腿"
+      ]
+    },
+    {
+      "id": "b-knee",
+      "kind": "bodyPart",
+      "ja": "膝",
+      "reading": "ひざ",
+      "en": "knee",
+      "zh-Hans": "膝关节",
+      "zh-Hant": "膝關節",
+      "exact": [
+        "MESH:D007717"
+      ],
+      "aliases": [
+        "膝関節"
+      ]
+    },
+    {
+      "id": "b-shin",
+      "kind": "bodyPart",
+      "ja": "すね",
+      "reading": "すね",
+      "en": "shin",
+      "zh-Hans": "小腿前侧",
+      "zh-Hant": "小腿前側",
+      "exact": [],
+      "aliases": [
+        "脛"
+      ]
+    },
+    {
+      "id": "b-calf",
+      "kind": "bodyPart",
+      "ja": "ふくらはぎ",
+      "reading": "ふくらはぎ",
+      "en": "calf",
+      "zh-Hans": "小腿肚",
+      "zh-Hant": "小腿肚",
+      "exact": [],
+      "aliases": []
+    },
+    {
+      "id": "b-ankle",
+      "kind": "bodyPart",
+      "ja": "足首",
+      "reading": "あしくび",
+      "en": "ankle",
+      "zh-Hans": "脚踝",
+      "zh-Hant": "腳踝",
+      "exact": [
+        "MESH:D000842"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "b-foot",
+      "kind": "bodyPart",
+      "ja": "足部",
+      "reading": "そくぶ",
+      "en": "foot",
+      "zh-Hans": "足部",
+      "zh-Hant": "足部",
+      "exact": [
+        "MESH:D005528"
+      ],
+      "aliases": [
+        "足",
+        "あし",
+        "脚部末端"
+      ]
+    },
+    {
+      "id": "b-toe",
+      "kind": "bodyPart",
+      "ja": "足指",
+      "reading": "あしゆび",
+      "en": "toe",
+      "zh-Hans": "脚趾",
+      "zh-Hant": "腳趾",
+      "exact": [
+        "MESH:D014034"
+      ],
+      "aliases": [
+        "足の指"
+      ]
+    },
+    {
+      "id": "b-limb",
+      "kind": "bodyPart",
+      "ja": "下肢",
+      "reading": "かし",
+      "en": "lower extremity",
+      "zh-Hans": "下肢",
+      "zh-Hant": "下肢",
+      "exact": [
+        "MESH:D035002"
+      ],
+      "aliases": [
+        "lower limb"
+      ]
+    }
+  ],
+  "combinations": {
+    "s-numbness": "hand foot finger fingertip wrist arm toe limb face calf",
+    "s-pain": "hand foot knee lowback arm shoulder wrist finger fingertip toe face eye ear neck elbow chest back abdomen hip thigh shin calf ankle limb",
+    "s-edema": "foot limb ankle hand face calf",
+    "s-stiffness": "hand finger shoulder knee neck",
+    "s-itch": "hand arm foot eye back",
+    "s-tingling": "hand foot fingertip finger",
+    "s-reduced": "hand foot finger"
+  },
+  "fixed": [
+    {
+      "symptomId": "s-pain",
+      "bodyPartId": "b-lowback",
+      "ja": "腰痛",
+      "aliases": [
+        "こしがいたい"
+      ]
+    },
+    {
+      "symptomId": "s-pain",
+      "bodyPartId": "b-knee",
+      "ja": "膝の痛み",
+      "aliases": [
+        "膝痛",
+        "ひざの痛み"
+      ]
+    },
+    {
+      "symptomId": "s-numbness",
+      "bodyPartId": "b-hand",
+      "ja": "手のしびれ",
+      "aliases": [
+        "手麻",
+        "numbness in the hand"
+      ]
+    }
+  ],
+  "ambiguous": [
+    {
+      "forms": [
+        "ジンジンする",
+        "ピリピリする"
+      ],
+      "options": [
+        "s-numbness",
+        "s-pain",
+        "s-tingling"
+      ]
+    },
+    {
+      "forms": [
+        "PD"
+      ],
+      "options": [
+        "d-parkinson"
+      ]
+    }
+  ],
+  "sets": [
+    {
+      "forms": [
+        "手足",
+        "手と足"
+      ],
+      "parts": [
+        "b-hand",
+        "b-foot"
+      ]
+    }
+  ],
+  "sides": {
+    "left": [
+      "左",
+      "ひだり",
+      "left"
+    ],
+    "right": [
+      "右",
+      "みぎ",
+      "right"
+    ],
+    "bilateral": [
+      "両側",
+      "両",
+      "左右",
+      "りょう",
+      "bilateral",
+      "双",
+      "雙"
+    ]
+  },
+  "connectors": [
+    "の",
+    "が",
+    "に",
+    "in the",
+    "in",
+    "のある",
+    "的"
+  ],
+  "crosswalk": [
+    {
+      "from": "s-numbness",
+      "to": "s-reduced",
+      "relation": "related"
+    },
+    {
+      "from": "s-numbness",
+      "to": "s-tingling",
+      "relation": "related"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 {
   "name": "biomedical-hydrogen-evidence",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "Open, structured and verifiable evidence for biomedical research on molecular hydrogen (H2).",
@@ -20,7 +20,12 @@
     "check:worker-boundary": "wrangler deploy --dry-run --outdir=.generated/worker-bundle && node scripts/check-worker-boundary.mjs",
     "test": "node --test",
     "lint": "node scripts/check-syntax.mjs",
-    "check": "npm run lint && npm test"
+    "check": "npm run lint && npm test",
+    "terms": "node scripts/terminology/manage.mjs",
+    "terms:fetch": "python3 scripts/terminology/external.py fetch",
+    "terms:normalize": "python3 scripts/terminology/external.py normalize",
+    "navi:dev": "node scripts/terminology/navi.mjs",
+    "terms:check": "node scripts/terminology/check-local.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.0.0",
@@ -28,9 +33,11 @@
     "zod": "4.4.3"
   },
   "devDependencies": {
-    "wrangler": "4.120.1"
+    "ajv": "^8.20.0",
+    "wrangler": "4.120.1",
+    "yaml": "^2.9.1"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.13.0"
   }
 }

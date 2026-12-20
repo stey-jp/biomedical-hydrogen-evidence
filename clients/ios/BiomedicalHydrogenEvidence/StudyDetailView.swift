@@ -31,9 +31,6 @@ struct StudyDetailView: View {
             } else if let study = model.study {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
-                        if let fixture = study.fixtureNotice {
-                            notice(fixture, color: .orange)
-                        }
                         notice("研究報告の存在は、医学的効果の確立を意味しません。", color: .secondary)
                         section("書誌情報") {
                             Text(study.bibliography.title).font(.title2.bold())

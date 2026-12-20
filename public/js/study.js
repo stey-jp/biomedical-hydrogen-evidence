@@ -79,9 +79,6 @@ function renderStudy(study, evidence) {
   [study.bibliography.publicationYear, label(study.classification.speciesType), label(study.classification.studyDesign), label(study.verification.status)]
     .forEach((value) => badges.append(element("span", { className: "badge", text: value })));
   fragment.append(badges, element("h1", { className: "study-title", text: study.bibliography.title }));
-  if (study.recordKind === "fixture") {
-    fragment.append(element("p", { className: "fixture-notice", text: study.fixtureNotice }));
-  }
 
   const overview = section("研究概要");
   overview.append(facts([
@@ -174,7 +171,7 @@ function renderStudy(study, evidence) {
     .map(([name, url]) => [name, safeHttpUrl(url)])
     .filter(([, url]) => url);
   if (!links.length) {
-    original.append(element("p", { text: "原論文リンクは未収録です。fixtureには実在しない識別子を付与していません。" }));
+    original.append(element("p", { text: "原論文リンクは未収録です。" }));
   } else {
     const list = element("ul");
     links.forEach(([name, url]) => {

@@ -42,7 +42,8 @@ export function normalizeSearchQuery(value) {
   let expanded = normalizeUnicode(original);
 
   for (const [alias, canonical] of [...ALIASES.entries()].sort((a, b) => b[0].length - a[0].length)) {
-    expanded = expanded.replace(new RegExp(escapeRegExp(alias), "giu"), ` ${canonical} `);
+    const pattern = ["水素","h2"].includes(alias) ? "(?<![\\p{L}\\p{N}])"+alias+"(?![\\p{L}\\p{N}])" : escapeRegExp(alias);
+    expanded = expanded.replace(new RegExp(pattern, "giu"), ` ${canonical} `);
   }
 
   const terms = expanded

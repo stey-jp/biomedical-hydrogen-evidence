@@ -74,13 +74,13 @@ Consensusは同一fieldの正規化値を比較します。各providerの短いs
 
 ## Search
 
-検索時はD1の通常index、FTS5、明示的な英語・日本語alias normalizationだけを使います。著者はstable author IDで絞り込み、同姓同名を名前文字列だけで統合しません。embeddings、Vectorize、外部検索、LLM query rewritingはありません。cursor paginationで読み出し件数を制限します。
+検索時はD1の索引、FTS5、版管理した日英簡繁の用語辞書を使います。著者はstable author IDで絞り込み、同姓同名を名前文字列だけで統合しません。embeddings、Vectorize、外部検索、LLM query rewritingはありません。cursor paginationで読み出し件数を制限します。
 
 ## Web
 
 モバイル優先のHTML、Vanilla CSS、最小限のVanilla JavaScriptです。`/`で著者を含む条件から検索し、`/study?id={publicId}`で研究詳細、`/authors`と`/author?id={authorId}`で著者の所属・公開連絡先・収録研究を確認できます。
 
-同梱データはすべてsynthetic fixture / test onlyです。実在研究として表示せず、偽DOI・PMID・PMCIDを作成していません。
+同梱の合成論文は公開検索、詳細、著者、MCPの対象外です。
 
 ## MCP
 
@@ -90,15 +90,18 @@ Tools:
 
 - `search_biomedical_hydrogen_evidence`（default 5、max 10）
 - `get_biomedical_hydrogen_study`
+- `suggest_medical_terms` / `normalize_medical_terms`
+- `get_medical_term` / `get_terminology_sources`
 
 MCP serverはD1の保存済みEvidenceを返すだけです。回答を生成するAIはMCP client側にあり、本serverはLLMを実行しません。
 
 ## First-party API
 
-公式Webと将来の公式native clients向けのread-only APIです。D1の内部IDを公開せず、stable public IDと明示的なAPI representationを使います。wildcard CORS、write endpoint、認証システム、SDKはPhase 1にありません。
+公式Webと公式native clients向けのread-only APIです。D1の内部IDを公開せず、stable public IDと明示的なAPI representationを使います。wildcard CORS、write endpoint、認証システム、SDKはPhase 1にありません。
 
-- `GET /api/v1/search`
-- `GET /api/v1/studies`
+- `POST /api/v1/search`、`/api/v1/suggest`、`/api/v1/normalize`、`/api/v1/authors`（読み取り専用JSON）
+- `GET /api/v1/diseases`、`/api/v1/symptoms`、`/api/v1/body-parts`、`/api/v1/rare-diseases`
+- `GET /api/v1/terminology/{id}`、`/api/v1/meta/sources`
 - `GET /api/v1/studies/{publicId}`
 - `GET /api/v1/studies/{publicId}/evidence`
 - `GET /api/v1/authors`
@@ -126,12 +129,14 @@ Project-owned codeは既存のApache License 2.0を維持します。第三者�
 
 ## Development
 
-前提はNode.js 20以上です。Node.jsは開発ツールの実行にのみ使い、本番runtimeはCloudflare Workersです。
+前提はNode.js 22.13以上です。Node.jsは開発ツールの実行にのみ使い、本番runtimeはCloudflare Workersです。
 
 ```sh
 npm install
 npm run db:migrate:local
 npm run db:seed:local
+npm run terms -- plan --project-only
+npm run terms -- apply --project-only
 npm run dev
 ```
 
@@ -181,9 +186,23 @@ MCPはWorker起動後、InspectorでStreamable HTTP URL `http://localhost:8787/m
 npx @modelcontextprotocol/inspector@latest
 ```
 
-## Rate limiting
+## 医学用語の更新とナビ接続
 
-Workers Rate Limiting bindingsを検索ロジックから分離しています。既定値はAPIが120 requests/minute、MCPと非公開review routeが各60 requests/minute（各Cloudflare location・key単位）です。超過時は`429`と`Retry-After: 60`を返します。bindingを再現できないtest/local環境ではadapterがallow fallbackになり、adapter自体をunit testします。
+[接続例・版管理・実測結果](docs/terminology.md) と [出典台帳](DATA_LICENSING.md) を参照してください。合成論文を使う場合は `npm run navi:dev` で専用サーバーを起動します。実辞書の初回取得には `npm run terms:fetch` と `npm run terms:normalize` を使います。
+
+日常語を1件追加する例
+
+1. `/api/v1/meta/sources` から現在の dictionaryVersion を控えます。自作辞書だけの環境では以下の diff、plan、apply にも `--project-only` を付けます。
+2. [everyday.json](config/terminology/everyday.json) の s-numbness の aliases に「しびれてる」を追加し version を上げます。根拠が不明な語は ambiguous に候補として登録します。
+3. [自動テスト](test/terminology.test.js) のしびれの例にも同じ語を追加し、`npm run check` と `npm run terms -- diff` を実行します。変更対象が意図した概念だけか確認します。
+4. `npm run terms -- plan` でSQLと差分を確認し、`npm run terms -- apply` でローカルD1に反映します。POST normalizeで s-numbness を確認します。
+5. `npm run terms -- restore <旧版>` で復旧し、元の dictionaryVersion を確認します。次回の再反映前にJSONとテストの変更も見直します。
+
+## 利用上限と費用対策
+
+公開APIは接続元ごとに60回/分、MCPは20回/分。拠点内の共有枠は120回/分です。公開系は任意の認証ヘッダーによる別枠を作りません。さらにD1の原子的なカウンターでUTC日ごとに REST 3,000、MCP 500、health 500 リクエストまでに制限します。検索以外や入力不備も枠を消費します。記録は区分・UTC日付・使用数のみです。超過時は429、制限機能の障害時は503です。
+
+緊急停止は wrangler.jsonc の API_DAILY_LIMIT、MCP_DAILY_LIMIT、HEALTH_DAILY_LIMIT の対象値を 0 にして反映します。非公開reviewの制限は独立しています。大量の着信そのものや拒否処理にも[Workersの料金](https://developers.cloudflare.com/workers/platform/pricing/)が発生し得ます。金額上限を保証する仕組みではありません。有料環境では公開前に契約、CPU上限、独自ドメインのエッジ制限と直接到達経路を確認してください。
 
 ## Deployment
 
@@ -199,7 +218,7 @@ npx wrangler secret put ELSEVIER_API_KEY
 npm run deploy
 ```
 
-公開`studies`には検索・詳細・MCPを検証するsynthetic fixtureだけを投入し、実在研究ではないことを全画面で明示します。実在書誌候補は非公開candidate tableに隔離します。managed extraction / review SQLは内容をreviewした後だけ別途適用します。別のCloudflare accountへ展開する場合だけD1を新規作成して`database_id`を更新し、Rate Limitingの`namespace_id`もaccount内で重複しない値に調整してください。
+配備前に検証済み辞書を有効化してください。合成論文は本番に投入しません。実在書誌候補は非公開candidate tableに隔離します。managed extraction / review SQLは内容をreviewした後だけ別途適用します。別のCloudflare accountへ展開する場合だけD1を新規作成して`database_id`を更新し、Rate Limitingの`namespace_id`もaccount内で重複しない値に調整してください。
 
 ## Contributing
 

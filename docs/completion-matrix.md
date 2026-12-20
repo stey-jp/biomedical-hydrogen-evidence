@@ -4,12 +4,12 @@
 
 | Phase | Status | Implemented evidence | Operational boundary |
 | --- | --- | --- | --- |
-| 1: Public evidence platform | Complete | Worker + Static Assets、D1 schema/index/FTS、shared service、read-only REST、stateless Remote MCP、rate limit、synthetic fixtures、OpenAPI、tests、production deploy | 公開`studies`は人が承認したrecordだけ。現時点の同梱公開dataはsynthetic fixtures |
+| 1: Public evidence platform | Complete | Worker + Static Assets、D1 schema/index/FTS、shared service、read-only REST、stateless Remote MCP、rate limit、synthetic fixtures、OpenAPI、tests、production deploy | 公開`studies`は人が承認したrecordだけ。同梱fixtureは公開対象外 |
 | 2: Reproducible discovery | Complete | versioned PubMed / Europe PMC / Crossref queries、pagination、identity dedup、quality gate、candidate D1隔離、review CSV | 2026-08-10 runは4,000 raw recordsから3,672 candidates。候補は研究採用・有効性・verificationを意味しない |
 | 3: Independent extraction | Complete | OpenAI Responses、Anthropic Messages、Gemini Interactions adapter、strict structured output、independent prompts、hash approval、budget/credential preflight、zero-network dry run | 実provider実行にはmaintainer自身のkey、費用承認、source processing authorizationが必要。公開requestからは起動不可 |
 | 4: Consensus + Evidence | Complete | field-level normalization/consensus、短いexact snippet照合、locator check、provider/run provenance、history、machine status | agreementは正確性を保証せず、Evidenceとの意味的妥当性は人が確認 |
 | 5: Human verification | Complete | candidate/field review CSV、immutable decision events、reviewer/reason/hash、explicit promotion、human status protection | 3,672候補の実screeningと実論文field verificationは継続する人手作業。AIで代行しない |
-| 6: Official native clients | Complete | native Android / iOS read-only apps、HTTPS GET、fixture/verification/disclaimer表示、Android lint/APK build、mobile CI | store署名・審査・公開はowner accountで行う外部運用。iOS compileはmacOS CIで検証 |
+| 6: Official native clients | Complete | native Android / iOS read-only apps、検索POST・詳細GET、収録状態と確認状態の表示、Android lint/APK build、mobile CI | store署名・審査・公開はowner accountで行う外部運用。iOS compileはmacOS CIで検証 |
 
 ## Invariants
 

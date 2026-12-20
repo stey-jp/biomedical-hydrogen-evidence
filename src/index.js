@@ -1,3 +1,5 @@
+import { checkReleases } from "./terminology/updates.js";
+import { guardPublic } from "./utils/public-budget.js";
 import { handleApi } from "./routes/api.js";
 import { handleMcp } from "./routes/mcp.js";
 import { handleReview } from "./routes/review.js";
@@ -92,7 +94,7 @@ export async function handleRequest(request, env, ctx = {}) {
   const redirect = httpsRedirect(request);
   if (redirect) return redirect;
 
-  if (url.pathname === "/healthz") return health(request, env);
+  if (url.pathname === "/healthz") return (await guardPublic(request, env, "health")) ?? health(request, env);
 
   if (["/review", "/review/", "/review.html"].includes(url.pathname)) {
     if (request.method !== "GET" && request.method !== "HEAD") {
@@ -108,13 +110,13 @@ export async function handleRequest(request, env, ctx = {}) {
   }
 
   if (url.pathname.startsWith("/api/v1/")) {
-    const limited = await enforceRateLimit(request, env.API_RATE_LIMITER, "api");
+    const limited = await guardPublic(request, env, "api");
     if (limited) return limited;
     return handleApi(request, createStudyService(env.DB));
   }
 
   if (url.pathname === "/mcp") {
-    const limited = await enforceRateLimit(request, env.MCP_RATE_LIMITER, "mcp");
+    const limited = await guardPublic(request, env, "mcp");
     if (limited) return limited;
     return handleMcp(request, env, ctx);
   }
@@ -147,12 +149,13 @@ export default {
   async fetch(request, env, ctx) {
     try {
       return await handleRequest(request, env, ctx);
-    } catch (error) {
-      console.error("Unhandled request error", error instanceof Error ? error.message : "unknown");
-      return errorResponse(request, 500, "internal_error", "An unexpected error occurred.");
+    } catch {
+      return errorResponse(request, 503, "unavailable", "Service temporarily unavailable.");
     }
   },
   scheduled(controller, env, ctx) {
+    const when=new Date(controller.scheduledTime);
+    if (when.getUTCDay()===1 && when.getUTCHours()===3) ctx.waitUntil(checkReleases(env.DB));
     ctx.waitUntil(handleScheduled(env));
   },
 };

@@ -24,7 +24,7 @@
       <h1 id="page-title">分子状水素の生物医学研究を検索</h1>
       <p class="lede">研究報告と、その構造化データ・原文根拠・検証状態を追跡できるオープンなエビデンス基盤です。</p>
 
-      <form id="search-form" class="search-panel" role="search">
+      <form method="post" id="search-form" class="search-panel" role="search">
         <label class="search-label" for="query">キーワード</label>
         <div class="search-row">
           <input id="query" name="query" type="search" maxlength="200" placeholder="例：水素吸入と認知症" autocomplete="off">
@@ -33,8 +33,8 @@
         <div class="examples" aria-label="検索例">
           <button type="button" class="example" data-query="水素吸入と認知症">水素吸入と認知症</button>
           <button type="button" class="example" data-query="水素水のヒトRCT">水素水のヒトRCT</button>
-          <button type="button" class="example" data-query="パーキンソン病と水素">パーキンソン病と水素</button>
-          <button type="button" class="example" data-query="睡眠と水素研究">睡眠と水素研究</button>
+          <button type="button" class="example" data-query="パーキンソン病 水素">パーキンソン病 水素</button>
+          <button type="button" class="example" data-query="睡眠 水素">睡眠 水素</button>
         </div>
 
         <details class="filters">
@@ -66,6 +66,12 @@
             <input id="verified-only" name="humanVerifiedOnly" type="checkbox">
             人が確認済みの研究のみ
           </label>
+          <label class="checkbox-label">
+            <input id="rare-only" type="checkbox"> 指定難病が研究対象の論文のみ
+          </label>
+          <label class="checkbox-label">
+            <input id="keywords-only" type="checkbox"> 入力した語句をキーワードとして検索
+          </label>
         </details>
       </form>
     </section>
@@ -79,12 +85,14 @@
         <h2 id="results-title">検索結果</h2>
         <p id="result-status" role="status" aria-live="polite">読み込み中…</p>
       </div>
+      <p id="term-source" hidden></p>
       <div id="results" class="result-list"></div>
       <button id="load-more" class="secondary-button" type="button" hidden>さらに表示</button>
     </section>
   </main>
 
   <footer>
+    <p><a href="/sources">医学用語の出典・利用条件</a></p>
     <p>Biomedical Hydrogen Evidence · Code licensed under Apache-2.0</p>
     <p><a href="https://github.com/stey-jp/biomedical-hydrogen-evidence">GitHubでデータ・ルール・変更履歴を確認</a></p>
   </footer>

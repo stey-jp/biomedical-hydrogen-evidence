@@ -12,7 +12,6 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -52,7 +51,8 @@ public final class MainActivity extends Activity {
         query = new EditText(this);
         query.setHint(R.string.search_hint);
         query.setSingleLine(true);
-        query.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        query.setImeOptions(EditorInfo.IME_ACTION_SEARCH | EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        query.setSaveEnabled(false);
         query.setContentDescription(getString(R.string.search_hint));
         query.setOnEditorActionListener((view, action, event) -> {
             if (action == EditorInfo.IME_ACTION_SEARCH) {
@@ -86,7 +86,7 @@ public final class MainActivity extends Activity {
         String text = query.getText().toString().trim();
         executor.execute(() -> {
             try {
-                List<StudySummary> studies = apiClient.search(text);
+                ApiClient.Results studies = apiClient.search(text);
                 runOnUiThread(() -> showStudies(studies));
             } catch (Exception error) {
                 runOnUiThread(() -> showError(error));
@@ -94,24 +94,28 @@ public final class MainActivity extends Activity {
         });
     }
 
-    private void showStudies(List<StudySummary> studies) {
+    private void showStudies(ApiClient.Results studies) {
         setLoading(false);
-        if (studies.isEmpty()) {
+        if (studies.meshVersion != null) {
+            results.addView(text(getString(R.string.mesh_credit, studies.meshVersion), 13, false));
+        }
+        if ("empty".equals(studies.state)) {
+            results.addView(text(getString(R.string.empty_corpus), 16, false));
+            return;
+        }
+        if (!"complete".equals(studies.coverage)) {
+            results.addView(text(getString(R.string.incomplete), 16, false));
+        } else if (studies.studies.isEmpty()) {
             results.addView(text(getString(R.string.no_results), 16, false));
             return;
         }
-        for (StudySummary study : studies) {
+        for (StudySummary study : studies.studies) {
             Button item = new Button(this);
             item.setAllCaps(false);
             item.setText(study.title + "\n" + study.publicationYear + " · " + study.speciesType + " · " + study.verificationStatus);
             item.setContentDescription(study.title);
             item.setOnClickListener(view -> loadDetail(study));
             results.addView(item, new LinearLayout.LayoutParams(-1, -2));
-            if (study.fixtureNotice != null) {
-                TextView fixture = text(study.fixtureNotice, 13, true);
-                fixture.setTextColor(Color.rgb(145, 71, 0));
-                results.addView(fixture);
-            }
         }
     }
 

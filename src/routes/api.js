@@ -1,33 +1,13 @@
+import { authorInput, parse, Conflict } from "../terminology/schema.js";
+import { readBody } from "../utils/json-body.js";
 import { NotFoundError, ValidationError } from "../utils/validation.js";
 import { errorResponse, jsonResponse } from "../utils/responses.js";
 
 const API_NOTICE = {
-  purpose: "First-party, read-only access for the official Web and future official clients.",
-  medicalDisclaimer: "A study report is not proof that a medical effect is established. This service does not provide medical advice.",
+  purpose: "First-party, read-only access for the official clients.",
+  medicalDisclaimer:
+    "A study report is not proof that a medical effect is established. This service does not provide medical advice.",
 };
-
-function searchInput(searchParams) {
-  return {
-    query: searchParams.get("query") ?? searchParams.get("q"),
-    speciesType: searchParams.get("speciesType"),
-    studyDesign: searchParams.get("studyDesign"),
-    administrationRoute: searchParams.get("administrationRoute"),
-    condition: searchParams.get("condition"),
-    authorId: searchParams.get("authorId"),
-    yearFrom: searchParams.get("yearFrom"),
-    yearTo: searchParams.get("yearTo"),
-    humanVerifiedOnly: searchParams.get("humanVerifiedOnly"),
-    limit: searchParams.get("limit"),
-    cursor: searchParams.get("cursor"),
-  };
-}
-
-function authorListInput(searchParams) {
-  return {
-    query: searchParams.get("query") ?? searchParams.get("q"),
-    limit: searchParams.get("limit"),
-  };
-}
 
 function decodedPathId(value, field = "publicId") {
   try {
@@ -39,23 +19,55 @@ function decodedPathId(value, field = "publicId") {
 
 function withApiHeaders(response) {
   const headers = new Headers(response.headers);
+  headers.set("cache-control", "no-store");
   headers.set("x-api-purpose", "first-party-read-only");
   return new Response(response.body, { status: response.status, headers });
 }
 
 export async function handleApi(request, service) {
-  if (request.method !== "GET" && request.method !== "HEAD") {
+  const url = new URL(request.url);
+  const path = url.pathname.slice("/api/v1/".length);
+  const post = request.method === "POST" && ["suggest", "normalize", "search", "authors"].includes(path);
+  if (!post && request.method !== "GET" && request.method !== "HEAD") {
     return errorResponse(request, 405, "method_not_allowed", "The first-party API is read-only.");
   }
 
-  const url = new URL(request.url);
   try {
     let response;
-    if (url.pathname === "/api/v1/search" || url.pathname === "/api/v1/studies") {
-      const result = await service.searchStudies(searchInput(url.searchParams));
-      response = jsonResponse(request, { ...result, notice: API_NOTICE });
+    const kinds = new Map([
+      ["diseases", "disease"],
+      ["symptoms", "symptom"],
+      ["body-parts", "bodyPart"],
+      ["rare-diseases", "rare"],
+    ]);
+    if (post) {
+      if (url.search) throw new ValidationError("Use a JSON body.");
+      const body = await readBody(request);
+      const result =
+        path === "authors"
+          ? await service.listAuthors(parse(authorInput, body))
+          : await service[path === "search" ? "searchStudies" : path](body);
+      response = jsonResponse(request, { ...result, notice: API_NOTICE }, { cacheControl: "no-store" });
+    } else if (["search", "normalize", "suggest"].includes(path)) {
+      return errorResponse(request, 405, "method_not_allowed", "Use POST.");
+    } else if (kinds.has(path)) {
+      response = jsonResponse(
+        request,
+        await service.listTerms(kinds.get(path), Object.fromEntries(url.searchParams)),
+        { cacheControl: "no-store" },
+      );
+    } else if (path.startsWith("terminology/")) {
+      response = jsonResponse(
+        request,
+        await service.terminology(decodedPathId(path.slice(12)), url.searchParams.get("locale") ?? "ja"),
+        { cacheControl: "no-store" },
+      );
+    } else if (path === "meta/sources") {
+      response = jsonResponse(request, await service.sources(), { cacheControl: "no-store" });
     } else if (url.pathname === "/api/v1/authors") {
-      const result = await service.listAuthors(authorListInput(url.searchParams));
+      if ([...url.searchParams.keys()].some((k) => k !== "limit"))
+        throw new ValidationError("Use POST for author search.");
+      const result = await service.listAuthors({ limit: url.searchParams.get("limit") });
       response = jsonResponse(request, { ...result, notice: API_NOTICE });
     } else if (url.pathname === "/api/v1/meta/filters") {
       response = jsonResponse(request, { data: await service.getFilters(), notice: API_NOTICE });
@@ -69,9 +81,7 @@ export async function handleApi(request, service) {
       const match = /^\/api\/v1\/studies\/([^/]+?)(\/evidence)?$/u.exec(url.pathname);
       if (!match) return errorResponse(request, 404, "not_found", "API route not found.");
       const publicId = decodedPathId(match[1]);
-      const data = match[2]
-        ? await service.getEvidence(publicId)
-        : await service.getStudy(publicId);
+      const data = match[2] ? await service.getEvidence(publicId) : await service.getStudy(publicId);
       response = jsonResponse(request, { data, notice: API_NOTICE });
     }
     return withApiHeaders(response);
@@ -82,6 +92,7 @@ export async function handleApi(request, service) {
     if (error instanceof NotFoundError) {
       return errorResponse(request, 404, error.code, error.message);
     }
-    throw error;
+    if (error instanceof Conflict) return errorResponse(request, 409, error.code, error.message);
+    return errorResponse(request, 503, "unavailable", "Service temporarily unavailable.");
   }
 }

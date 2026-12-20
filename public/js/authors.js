@@ -33,10 +33,11 @@ function renderAuthor(author) {
 
 async function loadAuthors() {
   statusElement.textContent = "検索中…";
-  const params = new URLSearchParams({ limit: "100" });
-  if (queryInput.value.trim()) params.set("query", queryInput.value.trim());
   try {
-    const response = await fetch(`/api/v1/authors?${params}`);
+    const response = await fetch("/api/v1/authors", {
+      method:"POST", cache:"no-store", headers:{"content-type":"application/json"},
+      body: JSON.stringify({query:queryInput.value.trim(),limit:100}),
+    });
     const payload = await response.json();
     if (!response.ok) throw new Error(payload.error?.message ?? "著者を取得できませんでした。");
     resultsElement.replaceChildren();
@@ -53,12 +54,7 @@ async function loadAuthors() {
 
 form.addEventListener("submit", (event) => {
   event.preventDefault();
-  const url = new URL(location.href);
-  if (queryInput.value.trim()) url.searchParams.set("query", queryInput.value.trim());
-  else url.searchParams.delete("query");
-  history.replaceState(null, "", url);
   loadAuthors();
 });
 
-queryInput.value = new URL(location.href).searchParams.get("query") ?? "";
 await loadAuthors();

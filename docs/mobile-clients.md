@@ -20,7 +20,7 @@ cd clients/android
 
 - SwiftUI / Foundationのみ
 - iOS 17以降、Xcode 16以降
-- `URLSession`のHTTPS GETのみ
+- `URLSession`のHTTPS。検索はJSON POST、詳細はGET
 
 ```sh
 xcodebuild -project clients/ios/BiomedicalHydrogenEvidence.xcodeproj \
@@ -34,4 +34,4 @@ WindowsではXcodeを実行できないため、GitHub Actionsの`macos-latest` 
 
 ## Safety language
 
-両appは研究報告の存在と医学的効果の確立を区別するdisclaimer、verification status、synthetic fixture noticeを表示します。診断・治療の助言は提供しません。
+両appは研究報告の存在と医学的効果の確立を区別するdisclaimer、verification status、公開論文の収録状態を表示します。診断・治療の助言は提供しません。

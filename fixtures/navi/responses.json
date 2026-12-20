@@ -1,0 +1,334 @@
+{
+  "direct": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "publicId": "test-background",
+          "title": "Synthetic test only: background Parkinson disease",
+          "publicationYear": 2022,
+          "speciesType": "human",
+          "studyDesign": "randomized_controlled_trial",
+          "participantCount": null,
+          "administrationRoutes": [
+            "inhalation"
+          ],
+          "authors": [],
+          "verificationStatus": "unverified",
+          "recordKind": "published",
+          "updatedAt": "2026-01-01T00:00:00Z",
+          "matches": [
+            {
+              "term": {
+                "symptomId": "s-numbness",
+                "bodyPartId": "b-hand",
+                "side": "left"
+              },
+              "label": "左手のしびれ",
+              "designations": []
+            }
+          ]
+        },
+        {
+          "publicId": "test-left",
+          "title": "Synthetic test only: left",
+          "publicationYear": 2020,
+          "speciesType": "human",
+          "studyDesign": "randomized_controlled_trial",
+          "participantCount": null,
+          "administrationRoutes": [
+            "inhalation"
+          ],
+          "authors": [
+            "Test only"
+          ],
+          "verificationStatus": "unverified",
+          "recordKind": "published",
+          "updatedAt": "2026-01-01T00:00:00Z",
+          "matches": [
+            {
+              "term": {
+                "symptomId": "s-headache"
+              },
+              "label": "頭痛",
+              "designations": []
+            },
+            {
+              "term": {
+                "symptomId": "s-numbness",
+                "bodyPartId": "b-hand",
+                "side": "left"
+              },
+              "label": "左手のしびれ",
+              "designations": []
+            },
+            {
+              "term": {
+                "diseaseId": "d-dementia"
+              },
+              "label": "認知症",
+              "designations": []
+            },
+            {
+              "term": {
+                "diseaseId": "d-parkinson"
+              },
+              "label": "パーキンソン病",
+              "designations": [
+                {
+                  "number": 6,
+                  "officialName": "パーキンソン病",
+                  "validFrom": "2015-01-01",
+                  "validUntil": null,
+                  "source": "test-only"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "pagination": {
+        "limit": 10,
+        "nextCursor": null
+      },
+      "query": {
+        "original": "水素吸入 左手のしびれ",
+        "normalized": "",
+        "interpretation": {
+          "groups": [
+            {
+              "mode": "all",
+              "terms": [
+                {
+                  "bodyPartId": "b-hand",
+                  "symptomId": "s-numbness",
+                  "side": "left"
+                }
+              ]
+            }
+          ],
+          "remainingQuery": "",
+          "ambiguities": [],
+          "administrationRoute": "inhalation",
+          "dictionaryVersion": "0000000000000001"
+        }
+      },
+      "meta": {
+        "dictionaryVersion": "0000000000000001",
+        "relaxations": [
+          "omitSide",
+          "omitBodyPart"
+        ],
+        "corpusState": "ready",
+        "coverage": "complete"
+      },
+      "notice": {
+        "purpose": "First-party, read-only access for the official clients.",
+        "medicalDisclaimer": "A study report is not proof that a medical effect is established. This service does not provide medical advice."
+      }
+    }
+  },
+  "selected": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "publicId": "test-background",
+          "title": "Synthetic test only: background Parkinson disease",
+          "publicationYear": 2022,
+          "speciesType": "human",
+          "studyDesign": "randomized_controlled_trial",
+          "participantCount": null,
+          "administrationRoutes": [
+            "inhalation"
+          ],
+          "authors": [],
+          "verificationStatus": "unverified",
+          "recordKind": "published",
+          "updatedAt": "2026-01-01T00:00:00Z",
+          "matches": [
+            {
+              "term": {
+                "symptomId": "s-numbness",
+                "bodyPartId": "b-hand",
+                "side": "left"
+              },
+              "label": "左手のしびれ",
+              "designations": []
+            }
+          ]
+        },
+        {
+          "publicId": "test-left",
+          "title": "Synthetic test only: left",
+          "publicationYear": 2020,
+          "speciesType": "human",
+          "studyDesign": "randomized_controlled_trial",
+          "participantCount": null,
+          "administrationRoutes": [
+            "inhalation"
+          ],
+          "authors": [
+            "Test only"
+          ],
+          "verificationStatus": "unverified",
+          "recordKind": "published",
+          "updatedAt": "2026-01-01T00:00:00Z",
+          "matches": [
+            {
+              "term": {
+                "symptomId": "s-headache"
+              },
+              "label": "頭痛",
+              "designations": []
+            },
+            {
+              "term": {
+                "symptomId": "s-numbness",
+                "bodyPartId": "b-hand",
+                "side": "left"
+              },
+              "label": "左手のしびれ",
+              "designations": []
+            },
+            {
+              "term": {
+                "diseaseId": "d-dementia"
+              },
+              "label": "認知症",
+              "designations": []
+            },
+            {
+              "term": {
+                "diseaseId": "d-parkinson"
+              },
+              "label": "パーキンソン病",
+              "designations": [
+                {
+                  "number": 6,
+                  "officialName": "パーキンソン病",
+                  "validFrom": "2015-01-01",
+                  "validUntil": null,
+                  "source": "test-only"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "pagination": {
+        "limit": 10,
+        "nextCursor": null
+      },
+      "query": {
+        "original": "",
+        "normalized": "",
+        "interpretation": {
+          "groups": [
+            {
+              "mode": "all",
+              "terms": [
+                {
+                  "symptomId": "s-numbness",
+                  "bodyPartId": "b-hand",
+                  "side": "left"
+                }
+              ]
+            }
+          ],
+          "remainingQuery": "",
+          "ambiguities": [],
+          "administrationRoute": "inhalation",
+          "dictionaryVersion": "0000000000000001"
+        }
+      },
+      "meta": {
+        "dictionaryVersion": "0000000000000001",
+        "relaxations": [
+          "omitSide",
+          "omitBodyPart"
+        ],
+        "corpusState": "ready",
+        "coverage": "complete"
+      },
+      "notice": {
+        "purpose": "First-party, read-only access for the official clients.",
+        "medicalDisclaimer": "A study report is not proof that a medical effect is established. This service does not provide medical advice."
+      }
+    }
+  },
+  "conflict": {
+    "status": 409,
+    "body": {
+      "error": {
+        "code": "route_conflict",
+        "message": "Conflicting administration routes."
+      }
+    }
+  },
+  "invalid": {
+    "status": 400,
+    "body": {
+      "error": {
+        "code": "invalid_request",
+        "message": "Invalid request.",
+        "details": {}
+      }
+    }
+  },
+  "suggest": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "kind": "combination",
+          "label": "左手のしびれ",
+          "group": {
+            "mode": "all",
+            "terms": [
+              {
+                "bodyPartId": "b-hand",
+                "symptomId": "s-numbness",
+                "side": "left"
+              }
+            ]
+          },
+          "replaceRange": {
+            "start": 5,
+            "end": 11
+          }
+        }
+      ],
+      "dictionaryVersion": "0000000000000001",
+      "notice": {
+        "purpose": "First-party, read-only access for the official clients.",
+        "medicalDisclaimer": "A study report is not proof that a medical effect is established. This service does not provide medical advice."
+      }
+    }
+  },
+  "normalize": {
+    "status": 200,
+    "body": {
+      "groups": [
+        {
+          "mode": "all",
+          "terms": [
+            {
+              "bodyPartId": "b-hand",
+              "symptomId": "s-numbness",
+              "side": "left"
+            }
+          ]
+        }
+      ],
+      "remainingQuery": "",
+      "ambiguities": [],
+      "administrationRoute": "inhalation",
+      "dictionaryVersion": "0000000000000001",
+      "notice": {
+        "purpose": "First-party, read-only access for the official clients.",
+        "medicalDisclaimer": "A study report is not proof that a medical effect is established. This service does not provide medical advice."
+      }
+    }
+  }
+}

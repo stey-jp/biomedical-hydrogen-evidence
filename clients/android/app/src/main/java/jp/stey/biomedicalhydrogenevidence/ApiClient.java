@@ -17,28 +17,40 @@ import org.json.JSONObject;
 final class ApiClient {
     private static final int TIMEOUT_MILLIS = 15_000;
 
-    List<StudySummary> search(String query) throws IOException, JSONException {
-        String encoded = URLEncoder.encode(query, StandardCharsets.UTF_8.name());
-        JSONObject response = getJson("/api/v1/search?query=" + encoded + "&limit=10");
+    static final class Results {
+        final List<StudySummary> studies = new ArrayList<>();
+        final String state;
+        final String coverage;
+        final String meshVersion;
+
+        Results(JSONObject meta) throws JSONException {
+            meshVersion = meta.has("attribution") ? meta.getJSONObject("attribution").getString("version") : null;
+            state = meta.getString("corpusState");
+            coverage = meta.getString("coverage");
+        }
+    }
+
+    Results search(String query) throws IOException, JSONException {
+        JSONObject body = new JSONObject().put("query", query).put("limit", 10).put("locale", "ja");
+        JSONObject response = requestJson("/api/v1/search", body);
+        Results results = new Results(response.getJSONObject("meta"));
         JSONArray data = response.getJSONArray("data");
-        List<StudySummary> studies = new ArrayList<>();
         for (int index = 0; index < data.length(); index += 1) {
             JSONObject item = data.getJSONObject(index);
-            studies.add(new StudySummary(
+            results.studies.add(new StudySummary(
                 item.getString("publicId"),
                 item.getString("title"),
                 item.optInt("publicationYear"),
                 item.optString("speciesType", "unknown"),
                 item.optString("studyDesign", "unknown"),
-                item.optString("verificationStatus", "unverified"),
-                item.isNull("fixtureNotice") ? null : item.optString("fixtureNotice")
+                item.getString("verificationStatus")
             ));
         }
-        return studies;
+        return results;
     }
 
     String studyDetail(String publicId) throws IOException, JSONException {
-        JSONObject study = getJson("/api/v1/studies/" + URLEncoder.encode(publicId, StandardCharsets.UTF_8.name()));
+        JSONObject study = requestJson("/api/v1/studies/" + URLEncoder.encode(publicId, StandardCharsets.UTF_8.name()), null);
         JSONObject bibliography = study.getJSONObject("bibliography");
         JSONObject classification = study.getJSONObject("classification");
         JSONObject verification = study.getJSONObject("verification");
@@ -48,22 +60,28 @@ final class ApiClient {
         detail.append("\nSpecies: ").append(classification.optString("speciesType", "unknown"));
         detail.append("\nDesign: ").append(classification.optString("studyDesign", "unknown"));
         detail.append("\nVerification: ").append(verification.optString("status", "unverified"));
-        if (!study.isNull("fixtureNotice")) {
-            detail.append("\n\n").append(study.optString("fixtureNotice"));
-        }
         detail.append("\n\n研究報告の存在は、医学的効果の確立を意味しません。");
         return detail.toString();
     }
 
-    private JSONObject getJson(String route) throws IOException, JSONException {
+    private JSONObject requestJson(String route, JSONObject body) throws IOException, JSONException {
         HttpURLConnection connection = null;
         try {
             URI uri = URI.create(BuildConfig.API_BASE_URL + route);
             connection = (HttpURLConnection) uri.toURL().openConnection();
-            connection.setRequestMethod("GET");
+            connection.setRequestMethod(body == null ? "GET" : "POST");
+            connection.setUseCaches(false);
+            connection.setInstanceFollowRedirects(false);
             connection.setRequestProperty("Accept", "application/json");
             connection.setConnectTimeout(TIMEOUT_MILLIS);
             connection.setReadTimeout(TIMEOUT_MILLIS);
+            if (body != null) {
+                connection.setDoOutput(true);
+                connection.setRequestProperty("Content-Type", "application/json");
+                try (java.io.OutputStream out = connection.getOutputStream()) {
+                    out.write(body.toString().getBytes(StandardCharsets.UTF_8));
+                }
+            }
             int status = connection.getResponseCode();
             if (status < 200 || status >= 300) throw new IOException("HTTP " + status);
             return new JSONObject(readAll(connection.getInputStream()));

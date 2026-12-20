@@ -13,7 +13,7 @@ const service = {
 };
 
 test("API search is read-only and does not emit wildcard CORS", async () => {
-  const request = new Request("https://example.test/api/v1/search?query=H2&limit=5");
+  const request = new Request("https://example.test/api/v1/search", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query:"H2",limit:5})});
   const response = await handleApi(request, service);
   const body = await response.json();
   assert.equal(response.status, 200);
@@ -80,7 +80,7 @@ test("study and evidence routes use stable public IDs", async () => {
 });
 
 test("author directory routes list and retrieve authors by stable IDs", async () => {
-  const listResponse = await handleApi(new Request("https://example.test/api/v1/authors?query=Synthetic"), service);
+  const listResponse = await handleApi(new Request("https://example.test/api/v1/authors?limit=5"), service);
   const detailResponse = await handleApi(new Request("https://example.test/api/v1/authors/BHE-AUTHOR-1"), service);
   assert.equal((await listResponse.json()).data[0].publicId, "BHE-AUTHOR-1");
   assert.equal((await detailResponse.json()).data.name, "Synthetic Author");

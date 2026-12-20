@@ -54,21 +54,20 @@ function renderCard(study) {
   const authors = study.authors?.length ? `著者：${study.authors.join("、")}` : "著者：未収録";
   article.append(element("p", { className: "result-meta", text: authors }));
   article.append(element("p", { className: "result-meta", text: `${population} · ${routes}` }));
-  if (study.recordKind === "fixture") {
-    article.append(element("p", { className: "fixture-notice", text: study.fixtureNotice }));
-  }
   return article;
 }
 
 function currentParams(cursor) {
   const data = new FormData(form);
-  const params = new URLSearchParams();
+  const params = {};
   for (const [key, value] of data) {
-    if (value) params.set(key, value);
+    if (value) params[key] = key.startsWith("year") ? Number(value) : value;
   }
-  if (document.querySelector("#verified-only").checked) params.set("humanVerifiedOnly", "true");
-  params.set("limit", "10");
-  if (cursor) params.set("cursor", cursor);
+  if (document.querySelector("#verified-only").checked) params.humanVerifiedOnly = true;
+  params.rareDiseaseOnly = document.querySelector("#rare-only").checked;
+  params.keywordOnly = document.querySelector("#keywords-only").checked;
+  params.limit = 10;
+  if (cursor) params.cursor = cursor;
   return params;
 }
 
@@ -76,15 +75,28 @@ async function search({ append = false } = {}) {
   statusElement.textContent = "検索中…";
   loadMoreButton.hidden = true;
   try {
-    const response = await fetch(`/api/v1/search?${currentParams(append ? nextCursor : null)}`);
+    const response = await fetch("/api/v1/search", {
+      method:"POST", cache:"no-store", headers:{"content-type":"application/json"},
+      body:JSON.stringify(currentParams(append ? nextCursor : null)),
+    });
     const payload = await response.json();
     if (!response.ok) throw new Error(payload.error?.message ?? "検索に失敗しました。");
+    const source = document.querySelector("#term-source");
+    const attribution = payload.meta.attribution;
+    source.hidden = !attribution;
+    if (attribution) {
+      const link = element("a",{text:"用語の出典と利用条件"});
+      link.href = "/sources";
+      source.replaceChildren("米国国立医学図書館（NLM）MeSH "+attribution.version+" の英語版を加工。独自訳を含みます。",link);
+    }
     if (!append) resultsElement.replaceChildren();
     payload.data.forEach((study) => resultsElement.append(renderCard(study)));
     nextCursor = payload.pagination.nextCursor;
     loadMoreButton.hidden = !nextCursor;
     const count = resultsElement.childElementCount;
-    statusElement.textContent = count ? `${count}件を表示` : "該当する研究はありません";
+    const empty = payload.meta.corpusState === "empty" ? "公開対象の論文はまだありません" :
+      payload.meta.coverage !== "complete" ? "情報が不足しているため一致を判定できません" : "該当する研究はありません";
+    statusElement.textContent = count ? `${count}件を表示` + (payload.meta.coverage === "partial" ? "（確認できた範囲）" : "") : empty;
   } catch (error) {
     if (!append) resultsElement.replaceChildren();
     resultsElement.append(element("p", { className: "error-message", text: error.message }));
@@ -120,18 +132,6 @@ async function loadFilters() {
   }
 }
 
-function restoreFiltersFromUrl() {
-  const params = new URL(location.href).searchParams;
-  for (const element of form.elements) {
-    if (!element.name || !params.has(element.name)) continue;
-    if (element.type === "checkbox") {
-      element.checked = ["true", "1"].includes(params.get(element.name));
-    } else {
-      element.value = params.get(element.name);
-    }
-  }
-}
-
 form.addEventListener("submit", (event) => {
   event.preventDefault();
   nextCursor = null;
@@ -149,5 +149,4 @@ document.querySelectorAll(".example").forEach((button) => {
 loadMoreButton.addEventListener("click", () => search({ append: true }));
 
 await loadFilters();
-restoreFiltersFromUrl();
 await search();

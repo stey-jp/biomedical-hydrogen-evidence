@@ -1,0 +1,41 @@
+{
+  "direct": {
+    "query": "水素吸入 左手のしびれ",
+    "locale": "ja"
+  },
+  "selected": {
+    "query": "",
+    "locale": "ja",
+    "groups": [
+      {
+        "mode": "all",
+        "terms": [
+          {
+            "symptomId": "s-numbness",
+            "bodyPartId": "b-hand",
+            "side": "left"
+          }
+        ]
+      }
+    ],
+    "administrationRoute": "inhalation",
+    "rareDiseaseOnly": false,
+    "limit": 10
+  },
+  "conflict": {
+    "query": "水素水",
+    "administrationRoute": "inhalation"
+  },
+  "invalid": {
+    "groups": [
+      {
+        "mode": "any",
+        "terms": [
+          {
+            "side": "left"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -35,8 +35,8 @@ test("repository binds search values and returns cursor pagination", async () =>
             async all() {
               return {
                 results: [
-                  { internal_id: 2, publication_year: 2024 },
-                  { internal_id: 1, publication_year: 2023 },
+                  { public_id: "public-2", publication_year: 2024 },
+                  { public_id: "public-1", publication_year: 2023 },
                 ],
               };
             },
@@ -48,6 +48,6 @@ test("repository binds search values and returns cursor pagination", async () =>
   const repository = createStudiesRepository(db);
   const result = await repository.search({ ftsQuery: "", limit: 1 });
   assert.equal(result.rows.length, 1);
-  assert.deepEqual(decodeCursor(result.nextCursor), { publicationYear: 2024, internalId: 2 });
+  assert.deepEqual(decodeCursor(result.nextCursor), { publicationYear: 2024, publicId: "public-2" });
   assert.equal(captured.bindings.at(-1), 2);
 });

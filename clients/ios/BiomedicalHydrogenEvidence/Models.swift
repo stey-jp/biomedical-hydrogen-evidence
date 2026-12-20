@@ -1,6 +1,15 @@
 import Foundation
 
 struct SearchResponse: Decodable {
+    struct Metadata: Decodable {
+        struct Source: Decodable {
+            let version: String
+        }
+        let attribution: Source?
+        let coverage: String
+        let corpusState: String
+    }
+    let meta: Metadata
     let data: [StudySummary]
 }
 
@@ -14,7 +23,6 @@ struct StudySummary: Decodable, Identifiable {
     let administrationRoutes: [String]
     let verificationStatus: String
     let recordKind: String
-    let fixtureNotice: String?
 
     var id: String { publicId }
 }
@@ -133,5 +141,4 @@ struct StudyDetail: Decodable {
     let researchTransparency: Transparency?
     let verification: Verification
     let recordKind: String
-    let fixtureNotice: String?
 }

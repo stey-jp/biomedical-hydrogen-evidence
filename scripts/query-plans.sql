@@ -29,3 +29,11 @@ EXPLAIN QUERY PLAN SELECT id FROM field_verification_events WHERE study_id = 1 O
 EXPLAIN QUERY PLAN SELECT translated_text FROM candidate_translations WHERE candidate_id = 1 AND field_name = 'title' AND target_language = 'ja';
 EXPLAIN QUERY PLAN SELECT setting_value FROM translation_settings WHERE setting_key = 'deepl-glossary:biomedical-hydrogen-en-ja-v1';
 EXPLAIN QUERY PLAN SELECT candidate_id FROM candidate_review_bookmarks WHERE reviewer = 'reviewer-1' ORDER BY created_at DESC, candidate_id DESC LIMIT 500;
+
+EXPLAIN QUERY PLAN SELECT id FROM term_keys WHERE version=(SELECT version FROM dictionary_active)
+  AND key>='手' AND key<'手􏿿' ORDER BY key,priority,id LIMIT 48;
+EXPLAIN QUERY PLAN SELECT study_id FROM study_terms WHERE version=(SELECT version FROM dictionary_active)
+  AND symptom_id='s-numbness' AND body_part_id='b-hand' AND side='left' AND status='confirmed';
+EXPLAIN QUERY PLAN SELECT disease_id FROM active_designations WHERE version=(SELECT version FROM dictionary_active)
+  AND disease_id='d-parkinson';
+EXPLAIN QUERY PLAN SELECT id FROM public_studies WHERE public_id='test-left';

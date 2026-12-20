@@ -35,16 +35,26 @@
       "migrations_dir": "migrations"
     }
   ],
+  "vars": {
+    "API_DAILY_LIMIT": "3000",
+    "MCP_DAILY_LIMIT": "500",
+    "HEALTH_DAILY_LIMIT": "500"
+  },
   "ratelimits": [
+    {
+      "name": "PUBLIC_RATE_LIMITER",
+      "namespace_id": "1004",
+      "simple": { "limit": 120, "period": 60 }
+    },
     {
       "name": "API_RATE_LIMITER",
       "namespace_id": "1001",
-      "simple": { "limit": 120, "period": 60 }
+      "simple": { "limit": 60, "period": 60 }
     },
     {
       "name": "MCP_RATE_LIMITER",
       "namespace_id": "1002",
-      "simple": { "limit": 60, "period": 60 }
+      "simple": { "limit": 20, "period": 60 }
     },
     {
       "name": "REVIEW_RATE_LIMITER",
@@ -53,6 +63,6 @@
     }
   ],
   "observability": {
-    "enabled": true
+    "enabled": false
   }
 }

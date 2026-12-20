@@ -1,3 +1,4 @@
+import { terminologyService } from "../terminology/service.js";
 import { createStudiesRepository, decodeCursor } from "../repositories/studies.js";
 import { normalizeSearchQuery, normalizeStructuredTerm } from "../search/normalize.js";
 import {
@@ -32,7 +33,6 @@ function mapSummary(row) {
     authors: row.author_names?.split("\u001f") ?? [],
     verificationStatus: row.verification_status,
     recordKind: row.record_kind,
-    fixtureNotice: row.fixture_notice,
     updatedAt: row.updated_at,
   };
 }
@@ -145,7 +145,6 @@ function mapStudy(record) {
       note: "Model agreement is not proof of correctness; source evidence and human review take priority.",
     },
     recordKind: study.record_kind,
-    fixtureNotice: study.fixture_notice,
     createdAt: study.created_at,
     updatedAt: study.updated_at,
   };
@@ -214,15 +213,17 @@ function validateSearchInput(input = {}) {
 }
 
 export function createStudyService(db) {
-  return createStudyServiceFromRepository(createStudiesRepository(db));
+  const service = createStudyServiceFromRepository(createStudiesRepository(db));
+  return { ...service, ...terminologyService(db,service) };
 }
 
 export function createStudyServiceFromRepository(repository) {
   return {
-    async searchStudies(input = {}) {
+    async searchPage(input = {}) {
       const validated = validateSearchInput(input);
       const result = await repository.search({
         ...validated,
+        groups: input.groups, version: input.version, rareDiseaseOnly: input.rareDiseaseOnly,
         ftsQuery: validated.normalizedQuery.ftsQuery,
       });
       return {

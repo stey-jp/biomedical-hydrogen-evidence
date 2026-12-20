@@ -7,7 +7,6 @@ final class StudySummary {
     final String speciesType;
     final String studyDesign;
     final String verificationStatus;
-    final String fixtureNotice;
 
     StudySummary(
         String publicId,
@@ -15,8 +14,7 @@ final class StudySummary {
         int publicationYear,
         String speciesType,
         String studyDesign,
-        String verificationStatus,
-        String fixtureNotice
+        String verificationStatus
     ) {
         this.publicId = publicId;
         this.title = title;
@@ -24,6 +22,5 @@ final class StudySummary {
         this.speciesType = speciesType;
         this.studyDesign = studyDesign;
         this.verificationStatus = verificationStatus;
-        this.fixtureNotice = fixtureNotice;
     }
 }

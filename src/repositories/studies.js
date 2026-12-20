@@ -1,16 +1,15 @@
+import { addTermFilters } from "../terminology/studies.js";
 const SUMMARY_COLUMNS = `
-  s.id AS internal_id,
   s.public_id,
   s.title,
   s.publication_year,
   s.record_kind,
-  s.fixture_notice,
   s.verification_status,
   s.updated_at,
   c.species_type,
   c.study_design,
   p.participant_count,
-  GROUP_CONCAT(DISTINCT i.administration_route) AS administration_routes,
+  (SELECT GROUP_CONCAT(DISTINCT i.administration_route) FROM interventions i WHERE i.study_id=s.id) AS administration_routes,
   (
     SELECT GROUP_CONCAT(author_row.display_name, char(31))
     FROM (
@@ -29,7 +28,7 @@ function rows(result) {
 
 function encodeCursor(row) {
   if (!row) return null;
-  return btoa(`${row.publication_year}:${row.internal_id}`)
+  return btoa(`${row.publication_year}:${row.public_id}`)
     .replaceAll("+", "-")
     .replaceAll("/", "_")
     .replace(/=+$/u, "");
@@ -40,9 +39,9 @@ export function decodeCursor(cursor) {
   try {
     const base64 = cursor.replaceAll("-", "+").replaceAll("_", "/");
     const decoded = atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "="));
-    const match = /^(\d{4}):(\d+)$/u.exec(decoded);
+    const match = /^(\d{4}):([A-Za-z0-9][A-Za-z0-9._-]{0,79})$/u.exec(decoded);
     if (!match) return null;
-    return { publicationYear: Number(match[1]), internalId: Number(match[2]) };
+    return { publicationYear: Number(match[1]), publicId: match[2] };
   } catch {
     return null;
   }
@@ -52,7 +51,6 @@ export function buildSearchStatement(input) {
   const joins = [
     "JOIN classifications c ON c.study_id = s.id",
     "LEFT JOIN populations p ON p.study_id = s.id",
-    "LEFT JOIN interventions i ON i.study_id = s.id",
   ];
   const conditions = ["c.biomedical_relevance = 1"];
   const bindings = [];
@@ -93,19 +91,19 @@ export function buildSearchStatement(input) {
   if (input.humanVerifiedOnly) {
     conditions.push("s.verification_status = 'human_verified'");
   }
+  addTermFilters(input,conditions,bindings);
   if (input.cursor) {
-    conditions.push("(s.publication_year < ? OR (s.publication_year = ? AND s.id < ?))");
-    bindings.push(input.cursor.publicationYear, input.cursor.publicationYear, input.cursor.internalId);
+    conditions.push("(s.publication_year < ? OR (s.publication_year = ? AND s.public_id < ?))");
+    bindings.push(input.cursor.publicationYear, input.cursor.publicationYear, input.cursor.publicId);
   }
 
   bindings.push(input.limit + 1);
   return {
     sql: `SELECT ${SUMMARY_COLUMNS}
-      FROM studies s
+      FROM public_studies s
       ${joins.join("\n")}
       WHERE ${conditions.join(" AND ")}
-      GROUP BY s.id
-      ORDER BY s.publication_year DESC, s.id DESC
+      ORDER BY s.publication_year DESC, s.public_id DESC
       LIMIT ?`,
     bindings,
   };
@@ -137,13 +135,13 @@ export function createStudiesRepository(db) {
           s.id AS internal_id, s.public_id, s.title, s.doi, s.pmid, s.pmcid,
           s.journal, s.publication_year, s.publication_date, s.language,
           s.publisher, s.source_url, s.doi_url, s.pubmed_url, s.pmc_url,
-          s.record_kind, s.fixture_notice, s.verification_status, s.created_at, s.updated_at,
+          s.record_kind, s.verification_status, s.created_at, s.updated_at,
           c.biomedical_relevance, c.species_type, c.study_design, c.randomized,
           c.blinded, c.prospective, c.peer_reviewed,
           p.participant_count, p.analyzed_participant_count, p.age_description,
           p.sex_description, p.disease_or_condition, p.condition_canonical,
           p.inclusion_criteria, p.exclusion_criteria
-        FROM studies s
+        FROM public_studies s
         JOIN classifications c ON c.study_id = s.id
         LEFT JOIN populations p ON p.study_id = s.id
         WHERE s.public_id = ?
@@ -173,7 +171,7 @@ export function createStudiesRepository(db) {
         db.prepare(`SELECT funding, conflict_of_interest, trial_registration,
           registration_number, ethics_approval
           FROM research_transparency WHERE study_id = ?`).bind(id),
-        db.prepare(`SELECT field_name, status, reviewer, note, verified_at
+        db.prepare(`SELECT field_name, status, note, verified_at
           FROM field_verifications WHERE study_id = ? ORDER BY field_name`).bind(id),
       ];
       const results = await runBatch(db, statements);
@@ -197,8 +195,8 @@ export function createStudiesRepository(db) {
           ep.field_name, ep.source_document, ep.source_type, ep.section,
           ep.page_number, ep.locator, ep.evidence_snippet, ep.source_license,
           ep.rights_status, ep.created_at,
-          fv.status AS verification_status, fv.reviewer, fv.note, fv.verified_at
-        FROM studies s
+          fv.status AS verification_status, fv.note, fv.verified_at
+        FROM public_studies s
         LEFT JOIN evidence_provenance ep ON ep.study_id = s.id
         LEFT JOIN field_verifications fv
           ON fv.study_id = s.id AND fv.field_name = ep.field_name
@@ -212,15 +210,15 @@ export function createStudiesRepository(db) {
 
     async getFilters() {
       const statements = [
-        db.prepare("SELECT DISTINCT species_type AS value FROM classifications WHERE biomedical_relevance = 1 ORDER BY value"),
-        db.prepare("SELECT DISTINCT study_design AS value FROM classifications WHERE biomedical_relevance = 1 ORDER BY value"),
-        db.prepare("SELECT DISTINCT administration_route AS value FROM interventions ORDER BY value"),
-        db.prepare("SELECT DISTINCT condition_canonical AS value, disease_or_condition AS label FROM populations WHERE condition_canonical IS NOT NULL ORDER BY value"),
-        db.prepare("SELECT MIN(publication_year) AS year_min, MAX(publication_year) AS year_max FROM studies"),
+        db.prepare("SELECT DISTINCT species_type AS value FROM classifications JOIN public_studies ON id=study_id ORDER BY value"),
+        db.prepare("SELECT DISTINCT study_design AS value FROM classifications JOIN public_studies ON id=study_id ORDER BY value"),
+        db.prepare("SELECT DISTINCT administration_route AS value FROM interventions i JOIN public_studies s ON s.id=i.study_id ORDER BY value"),
+        db.prepare("SELECT DISTINCT condition_canonical AS value, disease_or_condition AS label FROM populations JOIN public_studies ON id=study_id WHERE condition_canonical IS NOT NULL ORDER BY value"),
+        db.prepare("SELECT MIN(publication_year) AS year_min, MAX(publication_year) AS year_max FROM public_studies"),
         db.prepare(`SELECT a.public_id AS value, a.display_name AS label, COUNT(DISTINCT sa.study_id) AS study_count
           FROM authors a
           JOIN study_authors sa ON sa.author_id = a.id
-          JOIN classifications c ON c.study_id = sa.study_id AND c.biomedical_relevance = 1
+          JOIN public_studies ps ON ps.id = sa.study_id
           WHERE a.public_id IS NOT NULL
           GROUP BY a.id
           ORDER BY a.display_name COLLATE NOCASE, a.id`),
@@ -260,12 +258,13 @@ export function createStudiesRepository(db) {
             END
             FROM author_affiliations aa
             JOIN affiliations af ON af.id = aa.affiliation_id
-            WHERE aa.author_id = a.id
+            WHERE aa.author_id = a.id AND (aa.study_id IS NULL OR aa.study_id IN (SELECT id FROM public_studies))
             ORDER BY aa.is_current DESC, aa.id DESC
             LIMIT 1
           ) AS primary_affiliation
         FROM authors a
-        LEFT JOIN study_authors sa ON sa.author_id = a.id
+        JOIN study_authors sa ON sa.author_id = a.id
+        JOIN public_studies ps ON ps.id=sa.study_id
         WHERE ${conditions.join(" AND ")}
         GROUP BY a.id
         ORDER BY a.display_name COLLATE NOCASE, a.id
@@ -278,7 +277,7 @@ export function createStudiesRepository(db) {
         SELECT id AS internal_id, public_id, display_name, given_name, family_name, native_name,
           orcid, profile_url, created_at, updated_at
         FROM authors
-        WHERE public_id = ?
+        WHERE public_id = ? AND EXISTS (SELECT 1 FROM study_authors sa JOIN public_studies ps ON ps.id=sa.study_id WHERE sa.author_id=authors.id)
       `).bind(publicId).first();
       if (!author) return null;
 
@@ -292,8 +291,8 @@ export function createStudiesRepository(db) {
             s.public_id AS study_public_id, s.title AS study_title, s.publication_year
           FROM author_affiliations aa
           JOIN affiliations af ON af.id = aa.affiliation_id
-          LEFT JOIN studies s ON s.id = aa.study_id
-          WHERE aa.author_id = ?
+          LEFT JOIN public_studies s ON s.id = aa.study_id
+          WHERE aa.author_id = ? AND (aa.study_id IS NULL OR s.id IS NOT NULL)
           ORDER BY aa.is_current DESC, s.publication_year DESC, aa.id DESC`).bind(id),
         db.prepare(`SELECT contact_type, label, contact_value, is_primary,
             source_url, verification_status, verified_at
@@ -303,10 +302,10 @@ export function createStudiesRepository(db) {
         db.prepare(`SELECT s.public_id, s.title, s.journal, s.publication_year,
             s.verification_status, sa.author_order
           FROM study_authors sa
-          JOIN studies s ON s.id = sa.study_id
+          JOIN public_studies s ON s.id = sa.study_id
           JOIN classifications c ON c.study_id = s.id AND c.biomedical_relevance = 1
           WHERE sa.author_id = ?
-          ORDER BY s.publication_year DESC, s.id DESC`).bind(id),
+          ORDER BY s.publication_year DESC, s.public_id DESC`).bind(id),
       ];
       const result = await runBatch(db, statements);
       return {

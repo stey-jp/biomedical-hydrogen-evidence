@@ -9,4 +9,7 @@
     <string name="no_results">該当する研究はありません。</string>
     <string name="error_prefix">取得できませんでした: %1$s</string>
     <string name="close">閉じる</string>
+    <string name="empty_corpus">公開対象の論文はまだありません。</string>
+    <string name="incomplete">情報が不足しているため、確認できた範囲のみ表示します。</string>
+    <string name="mesh_credit">米国国立医学図書館（NLM）MeSH %1$s の英語版を加工。独自訳を含みます。</string>
 </resources>
