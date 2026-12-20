@@ -80,6 +80,7 @@ export function initNavi({ api, openDialog, closeDialog, sourceLink, reviewerVal
     const classification = [
       card.condition?.label, ...card.administrationRoutes.map(v => label("administrationRoute", v)),
       label("speciesType", card.speciesType), label("studyDesign", card.studyDesign),
+      card.freeFullText && "無料全文あり", card.hasAbstract && "抄録あり",
     ].filter(Boolean);
     if (card.authors.length) box.append(text("p", card.authors.map(a => a.label).join("、")));
     if (classification.length) box.append(text("p", classification.join(" ／ ")));

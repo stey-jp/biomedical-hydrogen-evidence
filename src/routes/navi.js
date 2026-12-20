@@ -1,5 +1,5 @@
 import { validateSearchInput } from "../services/studies.js";
-import { ValidationError } from "../utils/validation.js";
+import { ValidationError, optionalBoolean } from "../utils/validation.js";
 import { errorResponse, jsonResponse } from "../utils/responses.js";
 import { searchInput } from "./api.js";
 
@@ -29,6 +29,8 @@ async function search(db, params) {
   if (filters.condition) add("json_extract(card,'$.condition.value')=?", filters.condition);
   if (filters.administrationRoute) add("EXISTS (SELECT 1 FROM json_each(card,'$.administrationRoutes') WHERE value=?)", filters.administrationRoute);
   if (filters.authorId) add("EXISTS (SELECT 1 FROM json_each(card,'$.authors') WHERE json_extract(value,'$.value')=?)", filters.authorId);
+  if (optionalBoolean(params.get("freeFullText"), "freeFullText")) add("json_extract(card,'$.freeFullText')=1");
+  if (optionalBoolean(params.get("hasAbstract"), "hasAbstract")) add("json_extract(card,'$.hasAbstract')=1");
   if (filters.humanVerifiedOnly) add("json_extract(card,'$.verificationStatus')='human_verified'");
   if (cursor) add("(publication_year,public_id)<(?,?)", Number(cursor[1]), cursor[2]);
 

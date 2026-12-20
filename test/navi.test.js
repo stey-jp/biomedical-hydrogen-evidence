@@ -11,7 +11,7 @@ const admin = "/api/review/v1/navi/";
 const navi = "/api/v1/navi/";
 const input = {
   reviewer: "private reviewer", candidateKey: "private-key", action: "approve", license: "cc_by_4.0",
-  speciesType: "human", administrationRoute: "bath", condition: "認知症", studyDesign: "case_report",
+  freeFullText: true, hasAbstract: true, speciesType: "human", administrationRoute: "bath", condition: "認知症", studyDesign: "case_report",
 };
 
 async function setup(t) {
@@ -72,7 +72,7 @@ test("private queue requires auth, same-origin, include, redistribution and exac
     assert.equal((await request(admin + "preview", { ...input, ...change })).status, 400);
   }
   const proof = await preview();
-  for (const change of [{ reviewer: "other" }, { condition: "高血圧" }, { confirm: false }, { confirmHash: "" }]) {
+  for (const change of [{ reviewer: "other" }, { condition: "高血圧" }, { freeFullText: false }, { hasAbstract: false }, { confirm: false }, { confirmHash: "" }]) {
     assert.equal((await request(admin + "decision", { ...proof, ...change })).status, 409);
   }
   assert.deepEqual(await json(navi + "search"), { data: [], preparing: true, nextCursor: null });
@@ -99,7 +99,12 @@ test("one approval gates search, direct access, facets and stable pagination unt
   for (const filter of ["query=diabetes", "humanVerifiedOnly=true", "administrationRoute=other", "speciesType=animal", "yearTo=2020"]) {
     assert.deepEqual(await json(navi + "search?" + filter), { data: [], preparing: false, nextCursor: null });
   }
-  await json(admin + "decision", await preview({ ...input, license: "cc0", candidateKey: "other-key", condition: "糖尿病" }));
+  await json(admin + "decision", await preview({ ...input, license: "cc0", freeFullText: false, hasAbstract: false, candidateKey: "other-key", condition: "糖尿病" }));
+  for (const filter of ["freeFullText=true", "hasAbstract=true", "freeFullText=true&hasAbstract=true"]) {
+    const filtered = await json(navi + "search?limit=1&" + filter);
+    assert.deepEqual(filtered.data, [data]);
+    assert.equal(filtered.nextCursor, null);
+  }
   const page = await json(navi + "search?limit=1");
   const next = await json(navi + "search?limit=1&cursor=" + page.nextCursor);
   assert.notEqual(page.data[0].publicId, next.data[0].publicId);

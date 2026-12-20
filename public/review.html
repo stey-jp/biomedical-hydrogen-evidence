@@ -135,6 +135,12 @@
               <option value="case_report">症例報告</option><option value="review">総説</option>
             </select>
           </label>
+          <fieldset>
+            <legend>原典で確認した閲覧条件（任意）</legend>
+            <label class="navi-check"><input type="checkbox" name="freeFullText" value="true">無料全文あり</label>
+            <label class="navi-check"><input type="checkbox" name="hasAbstract" value="true">抄録あり</label>
+            <p class="dialog-help">実際に読めることを確認した項目だけを選びます。論文の本文や抄録は転載しません。</p>
+          </fieldset>
         </fieldset>
         <button class="primary" id="navi-preview">掲載内容を確認する</button>
       </form>

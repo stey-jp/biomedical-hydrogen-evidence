@@ -1,5 +1,5 @@
 import { sha256 } from "../utils/hash.js";
-import { ValidationError, optionalEnum, optionalInteger } from "../utils/validation.js";
+import { ValidationError, optionalBoolean, optionalEnum, optionalInteger } from "../utils/validation.js";
 import { normalizeStructuredTerm } from "../search/normalize.js";
 import { validateSearchInput } from "./studies.js";
 
@@ -95,6 +95,8 @@ async function project(row, input) {
     credit: displayText(["書誌出典　Biomedical Hydrogen Evidence", rightsStatus === "cc_by" && authors.map(a => a.label).join(", "), credit].filter(Boolean).join(" · ")),
     condition: label ? { value: canonical, label } : null,
     speciesType: fields.speciesType, studyDesign,
+    freeFullText: optionalBoolean(input.freeFullText, "freeFullText") || undefined,
+    hasAbstract: optionalBoolean(input.hasAbstract, "hasAbstract") || undefined,
     administrationRoutes: fields.administrationRoute ? [fields.administrationRoute] : [],
   };
 }

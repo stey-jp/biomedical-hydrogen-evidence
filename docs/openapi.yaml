@@ -10,6 +10,8 @@ paths:
     get:
       summary: Search only active Navi approvals when the feature is enabled
       parameters:
+        - { name: freeFullText, in: query, schema: { type: boolean }, description: Require reviewer-confirmed free full text at the source }
+        - { name: hasAbstract, in: query, schema: { type: boolean }, description: Require a reviewer-confirmed abstract at the source }
         - $ref: '#/components/parameters/Query'
         - $ref: '#/components/parameters/SpeciesType'
         - $ref: '#/components/parameters/StudyDesign'
@@ -340,6 +342,8 @@ components:
             - type: 'null'
         speciesType: { type: string }
         studyDesign: { type: string }
+        freeFullText: { const: true }
+        hasAbstract: { const: true }
         verificationStatus: { const: unverified }
     StudySummary:
       type: object
