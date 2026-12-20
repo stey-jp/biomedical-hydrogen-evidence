@@ -1,3 +1,4 @@
+import { jsonBody } from "../utils/json-body.js";
 import { sha256 } from "../utils/hash.js";
 import { listNaviCandidates, decideNavi } from "../services/navi-review.js";
 import { ValidationError } from "../utils/validation.js";
@@ -65,32 +66,6 @@ function csvResponse(rows, columns, filename) {
 
 function sameOrigin(request) {
   return request.headers.get("origin") === new URL(request.url).origin;
-}
-
-async function jsonBody(request) {
-  const type = request.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase();
-  if (type !== "application/json") throw new TypeError("content-type must be application/json");
-  const tooLarge = () => new RangeError("request body is too large");
-  if (Number(request.headers.get("content-length")) > maxBodyBytes) throw tooLarge();
-  if (!request.body) throw new TypeError("request body is required");
-  const decoder = new TextDecoder();
-  let size = 0;
-  let text = "";
-  for await (const chunk of request.body) {
-    size += chunk.byteLength;
-    if (size > maxBodyBytes) throw tooLarge();
-    text += decoder.decode(chunk, { stream: true });
-  }
-  let value;
-  try {
-    value = JSON.parse(text + decoder.decode());
-  } catch {
-    throw new SyntaxError("request body must contain valid JSON");
-  }
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new TypeError("request body must be an object");
-  }
-  return value;
 }
 
 function cleanText(value, field, maxLength) {
@@ -208,7 +183,7 @@ async function login(request, env, now) {
   if (!sameOrigin(request)) return securedError(request, 403, "invalid_origin", "Same-origin request required.");
   let body;
   try {
-    body = await jsonBody(request);
+    body = await jsonBody(request, maxBodyBytes);
   } catch (error) {
     return securedError(request, 400, "invalid_request", error.message);
   }
@@ -225,7 +200,7 @@ async function saveDecision(request, repository, options) {
   if (!sameOrigin(request)) return securedError(request, 403, "invalid_origin", "Same-origin request required.");
   let body;
   try {
-    body = await jsonBody(request);
+    body = await jsonBody(request, maxBodyBytes);
     body.candidateKey = cleanText(body.candidateKey, "candidateKey", 240);
     body.reviewer = cleanText(body.reviewer, "reviewer", 200);
     body.reason = cleanText(body.reason, "reason", 2000);
@@ -287,7 +262,7 @@ async function saveBookmark(request, repository, options) {
   if (!sameOrigin(request)) return securedError(request, 403, "invalid_origin", "Same-origin request required.");
   let body;
   try {
-    body = await jsonBody(request);
+    body = await jsonBody(request, maxBodyBytes);
     body.candidateKey = cleanText(body.candidateKey, "candidateKey", 240);
     body.reviewer = cleanText(body.reviewer, "reviewer", 200);
     if (typeof body.bookmarked !== "boolean") throw new TypeError("bookmarked must be boolean");
@@ -367,7 +342,7 @@ async function translateTitles(request, service) {
   if (!sameOrigin(request)) return securedError(request, 403, "invalid_origin", "Same-origin request required.");
   let candidateKeys;
   try {
-    candidateKeys = checkedCandidateKeys((await jsonBody(request)).candidateKeys, 20);
+    candidateKeys = checkedCandidateKeys((await jsonBody(request, maxBodyBytes)).candidateKeys, 20);
   } catch (error) {
     return securedError(request, 400, "invalid_request", error.message);
   }
@@ -382,7 +357,7 @@ async function translateAbstract(request, service) {
   if (!sameOrigin(request)) return securedError(request, 403, "invalid_origin", "Same-origin request required.");
   let candidateKey;
   try {
-    candidateKey = cleanText((await jsonBody(request)).candidateKey, "candidateKey", 240);
+    candidateKey = cleanText((await jsonBody(request, maxBodyBytes)).candidateKey, "candidateKey", 240);
   } catch (error) {
     return securedError(request, 400, "invalid_request", error.message);
   }
@@ -397,7 +372,7 @@ async function generateColloquialTranslations(request, service) {
   if (!sameOrigin(request)) return securedError(request, 403, "invalid_origin", "Same-origin request required.");
   let input;
   try {
-    const body = await jsonBody(request);
+    const body = await jsonBody(request, maxBodyBytes);
     input = {
       candidateKeys: checkedCandidateKeys(body.candidateKeys, 10),
       reviewer: cleanText(body.reviewer, "reviewer", 200),
@@ -449,7 +424,7 @@ export async function handleReview(request, env, options = {}) {
       }
       if (request.method === "POST" && ["/api/review/v1/navi/preview", "/api/review/v1/navi/decision"].includes(url.pathname)) {
         if (!sameOrigin(request)) return securedError(request, 403, "invalid_origin", "Same-origin request required.");
-        const input = await jsonBody(request);
+        const input = await jsonBody(request, maxBodyBytes);
         const result = await decideNavi(env.DB, input, url.pathname.endsWith("/decision"), url.origin);
         if (!result) return securedError(request, 409, "revision_changed", "掲載状態か内容が変わりました。一覧から再確認してください。");
         return securedJson(request, result);

@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { sha256 } from "../src/utils/hash.js";
 import assert from "node:assert/strict";
 import { testDatabase } from "../fixtures/database.mjs";
 import test from "node:test";
@@ -49,7 +51,7 @@ test("private queue requires auth, same-origin, include, redistribution and exac
   const { request, json, preview } = await setup(t);
   assert.equal((await request(admin + "candidates", null, { cookie: "" })).status, 401);
   assert.equal((await request(admin + "decision", input, { origin: "https://other.test" })).status, 403);
-  assert.equal((await request(navi + "search", input)).status, 405);
+  assert.equal((await request(navi + "search", input)).status, 400);
   assert.equal((await json(admin + "candidates?status=pending")).data.length, 3);
   assert.equal((await request(admin + "preview", { ...input, candidateKey: "pending" })).status, 409);
   for (const change of [{ license: "unknown" }, { license: "cc_by_nc" }, { candidateKey: "private-fixture" }]) {
@@ -116,4 +118,36 @@ test("edits invalidate previews, active cards, and search terms even after re-in
     assert.equal(db.prepare("SELECT count(*) n FROM navi_search").get().n, 0);
     assert.equal((await json(navi + "search")).preparing, true);
   }
+});
+
+test("bounded POST uses the same active approvals with typed filters and versioned cursors", async t => {
+  const { request, json, preview } = await setup(t);
+  const path = navi + "search";
+  const empty = await json(path, { locale: "ja" });
+  assert.equal(empty.preparing, true);
+  const version = empty.meta.dictionaryVersion;
+  const source = await readFile(new URL("../src/search/normalize.js", import.meta.url), "utf8");
+  assert.equal(version, (await sha256(source)).slice(0, 16));
+  for (const body of [{ cursor: "bad" }, { limit: "10" }, { limit: 21 }, { yearFrom: null },
+    { freeFullText: "true" }, { authorId: {} }, { unknown: true }, { locale: "fr" }, []]) {
+    assert.equal((await request(path, body)).status, 400);
+  }
+  assert.equal((await request(path + "?query=no", {})).status, 400);
+  assert.equal((await request(path, { query: "あ".repeat(1400) })).status, 413);
+  assert.equal((await request(navi + "meta/filters", {})).status, 405);
+
+  const { publicId } = await json(admin + "decision", await preview());
+  const { conditions, authors } = await json(navi + "meta/filters");
+  const filter = { condition: conditions[0].value, authorId: authors[0].value, yearFrom: 2025, freeFullText: true };
+  assert.deepEqual((await json(path, filter)).data.map(row => row.publicId), [publicId]);
+  assert.deepEqual((await json(path, { ...filter, yearTo: 2025 })).data, []);
+  await json(admin + "decision", await preview({ ...input, license: "cc0", candidateKey: "other-key" }));
+  const { data, nextCursor } = await json(path, { limit: 1 });
+  assert.equal(nextCursor, version + "." + btoa("2026:" + data[0].publicId));
+  const next = await json(path, { limit: 1, cursor: nextCursor });
+  assert.notEqual(next.data[0].publicId, data[0].publicId);
+  assert.equal(next.nextCursor, null);
+  assert.equal((await request(path, { cursor: nextCursor.replace(version, "0".repeat(16)) })).status, 409);
+  await json(admin + "decision", await preview({ ...input, action: "revoke" }));
+  assert.deepEqual((await json(path, filter)).data, []);
 });

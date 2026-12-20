@@ -7,6 +7,51 @@ servers:
   - url: /
 paths:
   /api/v1/navi/search:
+    post:
+      summary: Search approved Navi cards using a JSON body of up to 4096 bytes and no query string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                locale: { const: ja }
+                query: { type: string, maxLength: 200 }
+                speciesType: { type: string }
+                studyDesign: { type: string }
+                administrationRoute: { type: string }
+                condition: { type: string, maxLength: 120 }
+                authorId: { type: string, maxLength: 80 }
+                yearFrom: { type: integer, minimum: 1800, maximum: 2200 }
+                yearTo: { type: integer, minimum: 1800, maximum: 2200 }
+                humanVerifiedOnly: { type: boolean }
+                freeFullText: { type: boolean }
+                hasAbstract: { type: boolean }
+                limit: { type: integer, minimum: 1, maximum: 20 }
+                cursor: { type: string, description: Versioned cursor from a previous POST }
+      responses:
+        '200':
+          description: Active cards and the staging search dictionary version
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, preparing, nextCursor, meta]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/NaviCard' } }
+                  preparing: { type: boolean }
+                  nextCursor: { type: [string, 'null'] }
+                  meta:
+                    type: object
+                    required: [dictionaryVersion]
+                    properties:
+                      dictionaryVersion: { type: string, pattern: '^[0-9a-f]{16}$' }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { description: Stale cursor. Restart the search. }
+        '413': { description: Request exceeds the byte limit }
+        '429': { $ref: '#/components/responses/RateLimited' }
     get:
       summary: Search only active Navi approvals when the feature is enabled
       parameters:
