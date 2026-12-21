@@ -231,7 +231,7 @@ paths:
                 type: object
                 required: [data, preparing, nextCursor]
                 properties:
-                  data: { type: array, items: { $ref: '#/components/schemas/NaviCard' } }
+                  data: { type: array, items: { $ref: '#/components/schemas/NaviSearchCard' } }
                   preparing: { type: boolean, description: True only when no active cards exist }
                   nextCursor: { type: [string, 'null'] }
         '400': { $ref: '#/components/responses/Error' }
@@ -604,7 +604,7 @@ components:
       type: object
       required: [data, preparing, nextCursor, meta]
       properties:
-        data: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/NaviCard' } }
+        data: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/NaviSearchCard' } }
         preparing: { type: boolean }
         nextCursor: { type: [string, 'null'] }
         meta:
@@ -766,6 +766,32 @@ components:
       properties:
         value: { type: string }
         label: { type: string }
+    NaviSearchCard:
+      allOf:
+        - $ref: '#/components/schemas/NaviCard'
+        - type: object
+          properties:
+            illustration:
+              description: Present only for the current approved explanation. Results and limitations are available only in the detail response.
+              type: object
+              additionalProperties: false
+              required: [revision, width, height, hero, title, overview]
+              properties:
+                revision: { type: string, format: uuid }
+                width: { const: 1024 }
+                height: { const: 1536 }
+                hero:
+                  description: In-bounds first scene in pixels (left, top, width, height) from the approved layout.
+                  type: array
+                  minItems: 4
+                  maxItems: 4
+                  prefixItems:
+                    - { type: integer, minimum: 0, maximum: 1023 }
+                    - { type: integer, minimum: 0, maximum: 1535 }
+                    - { type: integer, minimum: 1, maximum: 1024 }
+                    - { type: integer, minimum: 1, maximum: 1536 }
+                title: { type: string, minLength: 1, maxLength: 200 }
+                overview: { type: string, minLength: 1, maxLength: 200 }
     NaviCard:
       type: object
       required: [publicId, naviApproved, recordKind, title, publicationYear, source, credit, rightsStatus, authors, administrationRoutes, verificationStatus]

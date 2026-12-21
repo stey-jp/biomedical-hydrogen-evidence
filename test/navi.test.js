@@ -309,12 +309,27 @@ test("one approved pilot triggers one background, private until a revision-bound
   const draft=await json(path);
   assert.equal(draft.state,"review");
   const image=navi+"illustrations/"+publicId+"/"+draft.revision+".webp";
+  const searches = async () => Promise.all([json(navi + "search"), json(navi + "search", {})]);
+  for (const page of await searches()) {
+    assert.equal(page.data[0].publicId, publicId);
+    assert.equal(page.data[0].illustration, undefined);
+  }
   assert.equal((await request(image)).status,404);
   assert.equal((await json(detail)).explanation,undefined);
   assert.equal((await request(path,approve)).status,409);
   await json(path,{...approve,revision:draft.revision,attempt:3});
   const result=await json(detail);
   assert.equal(result.explanation.summary.title,"疑問？");
+  const { layout, summary, revision } = result.explanation;
+  for (const page of await searches()) {
+    assert.deepEqual(page.data, [{ ...result.data, illustration: {
+      revision, width: layout.width, height: layout.height, hero: layout.art.hero,
+      title: summary.title, overview: summary.overview,
+    } }]);
+  }
+  const general = await json("/api/v1/search", {});
+  assert.equal(general.data[0].publicId, publicId);
+  assert.equal(general.data[0].illustration, undefined);
   assert.doesNotMatch(JSON.stringify(result),/private scene|reviewer|"report"/);
   assert.equal((await request(image)).headers.get("content-type"),"image/webp");
   await generateExplanation(env,mock);
@@ -322,4 +337,5 @@ test("one approved pilot triggers one background, private until a revision-bound
   await json(admin+"decision",await preview({...input,action:"revoke"}));
   assert.equal((await request(image)).status,404);
   assert.equal((await json(path)).state,"none");
+  for (const page of await searches()) assert.deepEqual(page.data, []);
 });
