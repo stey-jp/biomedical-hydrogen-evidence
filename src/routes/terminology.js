@@ -50,7 +50,7 @@ async function searchPage(db, dict, data, navi) {
     }
   }
   // All filters, including medical terms, apply to the current approval set before LIMIT.
-  const page = await activeCards(db, params, conditions);
+  const page = await activeCards(db, params, { conditions, illustrations: navi });
   if (page.nextCursor) page.nextCursor = dict.version + "." + btoa(page.nextCursor.replace("_", ":"));
   const requested = groups.flatMap(g => g.terms);
   const relaxations = [];

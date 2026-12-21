@@ -7,7 +7,7 @@ function reply(request, data) {
   return jsonResponse(request, data, { cacheControl: "no-store", headers: { "x-robots-tag": "noindex, nofollow" } });
 }
 
-export async function search(db, params, conditions) {
+export async function search(db, params, { conditions, illustrations = false } = {}) {
   const input = searchInput(params);
   // Cursor uses the stable public ID. Never expose a candidate row number.
   const cursor = input.cursor?.match(/^(\d{4})_(NAV-[a-f0-9]{24})$/u);
@@ -33,12 +33,27 @@ export async function search(db, params, conditions) {
   if (optionalBoolean(params.get("freeFullText"), "freeFullText")) add("json_extract(card,'$.freeFullText')=1");
   if (optionalBoolean(params.get("hasAbstract"), "hasAbstract")) add("json_extract(card,'$.hasAbstract')=1");
   if (filters.humanVerifiedOnly) add("json_extract(card,'$.verificationStatus')='human_verified'");
-  if (cursor) add("(publication_year,public_id)<(?,?)", Number(cursor[1]), cursor[2]);
+  if (cursor) add("(publication_year,p.public_id)<(?,?)", Number(cursor[1]), cursor[2]);
 
-  const page = db.prepare("SELECT card FROM navi_publications WHERE " + clauses.join(" AND ")
-    + " ORDER BY publication_year DESC,public_id DESC LIMIT ?").bind(...values, filters.limit + 1);
+  // The general terminology search shares the filters but never reads explanations.
+  const select = illustrations
+    ? `SELECT p.card,e.body,e.revision FROM navi_publications p
+       LEFT JOIN navi_explanations e ON e.event_id=p.event_id AND e.state='approved'`
+    : "SELECT p.card FROM navi_publications p";
+  const page = db.prepare(select + " WHERE " + clauses.join(" AND ")
+    + " ORDER BY publication_year DESC,p.public_id DESC LIMIT ?").bind(...values, filters.limit + 1);
   const [rows, count] = await db.batch([page, db.prepare("SELECT EXISTS(SELECT 1 FROM navi_publications) AS available")]);
-  const data = rows.results.slice(0, filters.limit).map(row => JSON.parse(row.card));
+  const data = rows.results.slice(0, filters.limit).map(row => {
+    const card = JSON.parse(row.card);
+    if (row.body) {
+      const { layout, summary } = JSON.parse(row.body);
+      card.illustration = {
+        revision: row.revision, width: layout.width, height: layout.height,
+        hero: layout.art.hero, title: summary.title, overview: summary.overview,
+      };
+    }
+    return card;
+  });
   const last = data.at(-1);
   return {
     data, preparing: !count.results[0].available,
@@ -61,7 +76,7 @@ export async function handleNavi(request, db) {
   const path = url.pathname.slice("/api/v1/navi/".length);
   try {
     if (request.method !== "GET") return errorResponse(request, 405, "method_not_allowed", "Read only.");
-    if (path === "search") return reply(request, await search(db, url.searchParams));
+    if (path === "search") return reply(request, await search(db, url.searchParams, { illustrations: true }));
     if (path === "meta/filters") return reply(request, await suggestions(db));
     const match = path.match(/^studies\/(NAV-[a-f0-9]{24})$/u);
     if (match) {
