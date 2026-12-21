@@ -105,7 +105,7 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: clients/android
-      - uses: gradle/actions/wrapper-validation@4733eaac7c1b0da527e4206b7671e0061de1ce37 # v6
+      - uses: gradle/actions/wrapper-validation@5b381b84ae67cfd6bc638ca6a296a6683f72d9b1 # v6
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
