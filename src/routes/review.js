@@ -1,5 +1,6 @@
 import { jsonBody } from "../utils/json-body.js";
 import { sha256 } from "../utils/hash.js";
+import { correctedLayout } from "../services/navi-explanation.js";
 import { listNaviCandidates, decideNavi } from "../services/navi-review.js";
 import { ValidationError } from "../utils/validation.js";
 import {
@@ -447,6 +448,14 @@ export async function handleReview(request, env, options = {}) {
             result = await db.prepare(`UPDATE navi_explanations SET state='approved',reviewer=?,approved_at=CURRENT_TIMESTAMP
               WHERE public_id=? AND state='review' AND revision=? AND attempt=? RETURNING state`)
               .bind(input.reviewer.trim(),id,input.revision,input.attempt).first();
+          } else if (input.action === "adjust") {
+            const geometry = correctedLayout(input.art);
+            if (!geometry) throw new ValidationError("6場面の座標を確認してください。");
+            result = await db.prepare(`UPDATE navi_explanations SET state='queued',attempt=attempt+1,updated_at=CURRENT_TIMESTAMP,
+              revision=NULL,body=json_set(body,'$.layout',json(?)),report=json_set(report,'$.keepSummary',?)
+              WHERE public_id=? AND attempt=? AND revision=?
+              AND state IN ('review','blocked','failed') AND illustration IS NOT NULL RETURNING state`)
+              .bind(JSON.stringify(geometry),input.rewrite === true ? 0 : 1,id,input.attempt,input.revision || "").first();
           } else if (input.action === "regenerate") {
             result = await db.prepare(`UPDATE navi_explanations SET state='queued',attempt=attempt+1,updated_at=CURRENT_TIMESTAMP,
               revision=NULL,body=NULL,illustration=NULL,report=NULL WHERE public_id=? AND attempt=? AND

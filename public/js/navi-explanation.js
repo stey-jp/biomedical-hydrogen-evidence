@@ -33,7 +33,7 @@ export function showExplanation({card, host, api, post, text, reviewerValue}) {
           how:"どうやって調べたの？", overview:summary.overview, one:summary.steps[0],
           two:summary.steps[1], three:summary.steps[2], found:"どんな結果だった？", results:summary.results,
           unknown:"まだ分からないこと　"+summary.limitations };
-        for (const [key,[x,y,width,height]] of Object.entries(layout.text)) {
+        for (const [key,[x,y,width,height]] of Object.entries(layout.text || {})) {
           const box=document.createElementNS(sheet.namespaceURI,"foreignObject");
           for (const [k,v] of Object.entries({x,y,width,height})) box.setAttribute(k,v);
           const caption=text("div",fields[key]);
@@ -41,10 +41,49 @@ export function showExplanation({card, host, api, post, text, reviewerValue}) {
           box.append(caption);
           sheet.append(box);
         }
-        panel.append(sheet);
+        if (layout.text) panel.append(sheet);
+        else {
+          const source = text("details","");
+          source.append(text("summary","補正前の画像全体"),sheet);
+          panel.append(source,text("h3",fields.title),text("p",fields.badges),text("p",fields.overview));
+          const preview=text("div","","navi-preview");
+          const descriptions={hero:fields.title,first:fields.one,second:fields.two,third:fields.three,
+            result:fields.results,limit:fields.unknown};
+          for (const [key,caption] of Object.entries(descriptions)) {
+            const crop=sheet.cloneNode(true);
+            crop.setAttribute("viewBox",layout.art[key].join(" "));
+            const item=text("figure","");
+            item.append(crop,text("figcaption",caption));
+            preview.append(item);
+          }
+          panel.append(preview);
+        }
         const copy=text("details","");
         copy.append(text("summary","解説の全文を確認"),...Object.values(fields).map(value=>text("p",value)));
         panel.append(copy);
+        if (["failed","blocked","review"].includes(job.state)) {
+          const editor=text("details","");
+          editor.append(text("summary","同じ画像で配置を直す"),text("p","左端、上端、幅、高さの順でピクセル数を入力します。"));
+          const inputs={};
+          const labels={hero:"表紙",first:"手順1",second:"手順2",third:"手順3",result:"結果",limit:"限界"};
+          for (const [key,name] of Object.entries(labels)) {
+            const label=text("label",name);
+            inputs[key]=document.createElement("input");
+            inputs[key].value=layout.art[key].join(", ");
+            label.append(inputs[key]);
+            editor.append(label);
+          }
+          const rewrite=document.createElement("input");
+          rewrite.type="checkbox";
+          const option=text("label","解説も書き直す");
+          option.prepend(rewrite);
+          editor.append(option,action("配置を補正して再検査する",async()=>{
+            const art=Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value.trim().split(/[,、，\s]+/u).map(Number)]));
+            if (window.confirm("現在の画像を保ち、"+(rewrite.checked ? "解説の生成と" : "")+"再検査を行います。追加費用が発生します。"))
+              await decide("adjust",undefined,art,rewrite.checked);
+          }));
+          panel.append(editor);
+        }
       }
       if (job.state==="review") {
         const reviewer=document.createElement("input");
@@ -62,9 +101,9 @@ export function showExplanation({card, host, api, post, text, reviewerValue}) {
             await decide("regenerate");
         }));
       }
-      async function decide(operation,reviewer) {
+      async function decide(operation,reviewer,art,rewrite) {
         try {
-          await post(path,{action:operation,confirm:true,reviewer,revision:job.revision,attempt:job.attempt});
+          await post(path,{action:operation,confirm:true,reviewer,art,rewrite,revision:job.revision,attempt:job.attempt});
           await display();
         } catch { panel.append(text("p","処理できませんでした。状態を更新してください。")); }
       }

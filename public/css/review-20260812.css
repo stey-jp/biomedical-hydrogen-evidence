@@ -483,3 +483,7 @@ html{scroll-padding-bottom:var(--judge-h,0px)}
   .dlg[open]{overflow:auto;overscroll-behavior:contain}
   .dlg__body{flex:none;overflow:visible}
 }
+
+.navi-preview { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem),1fr)) }
+.navi-preview figure { margin: 0 }
+.navi-preview svg { display: block; overflow: hidden; max-width: 18rem; margin: auto }

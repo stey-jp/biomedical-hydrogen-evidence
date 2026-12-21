@@ -271,6 +271,7 @@ test("one approved pilot triggers one background, private until a revision-bound
   let reject=true;
   const mock={abstractFor:async()=>({text:"test only ".repeat(50)}),fetchImpl:async(url,init)=>{
     calls.push(url);
+    assert.equal(init.redirect,"manual");
     if (url.endsWith("/images/edits")){
       assert.equal(init.body.getAll("image[]").length,3);
       assert.equal(init.body.get("n"),"1");
@@ -283,7 +284,7 @@ test("one approved pilot triggers one background, private until a revision-bound
     assert.equal(body.store,false);
     const result=body.text.format.name==="study_summary" ?
       {title:"疑問？",overview:"対象",steps:["a","b","c"],results:"結果",limitations:"限界",scenes:Array(6).fill("private scene")} :
-      {textFree:!reject,clearTextAreas:true,accurate:true,complete:true,note:"確認"};
+      {textFree:!reject,clearTextAreas:true,accurate:true,complete:true,note:"確認",observations:{hero:"人物",first:"水",second:"運動",third:"ひざ",result:"検査",limit:"人物"}};
     return Response.json({status:"completed",output:[{content:[{type:"output_text",text:JSON.stringify(result)}]}]});
   }};
   await Promise.all([generateExplanation(env,mock),generateExplanation(env,mock)]);
@@ -293,7 +294,16 @@ test("one approved pilot triggers one background, private until a revision-bound
   const approve={action:"approve",revision:blocked.revision,confirm:true,reviewer:"test",attempt:1};
   assert.equal((await request(path,approve)).status,409);
   assert.equal((await request(path,{...approve,action:"regenerate"},{origin:"https://other.test"})).status,403);
-  await json(path,{...approve,action:"regenerate"});
+  const adjust={...approve,action:"adjust",art:blocked.body.layout.art};
+  assert.equal((await request(path,{...adjust,art:{...adjust.art,first:adjust.art.hero}})).status,400);
+  await json(path,adjust);
+  await generateExplanation(env,mock);
+  assert.equal(calls.filter(url=>url.endsWith("images/edits")).length,1);
+  const adjusted=await json(path);
+  assert.equal(adjusted.body.layout.version,"research-3step-flow-v1");
+  assert.equal(adjusted.report.calls.length,4);
+  assert.equal((await request(path,adjust)).status,409);
+  await json(path,{...approve,action:"regenerate",attempt:2});
   reject=false;
   await generateExplanation(env,mock);
   const draft=await json(path);
@@ -302,13 +312,13 @@ test("one approved pilot triggers one background, private until a revision-bound
   assert.equal((await request(image)).status,404);
   assert.equal((await json(detail)).explanation,undefined);
   assert.equal((await request(path,approve)).status,409);
-  await json(path,{...approve,revision:draft.revision,attempt:2});
+  await json(path,{...approve,revision:draft.revision,attempt:3});
   const result=await json(detail);
   assert.equal(result.explanation.summary.title,"疑問？");
   assert.doesNotMatch(JSON.stringify(result),/private scene|reviewer|"report"/);
   assert.equal((await request(image)).headers.get("content-type"),"image/webp");
   await generateExplanation(env,mock);
-  assert.equal(calls.length,6);
+  assert.equal(calls.length,7);
   await json(admin+"decision",await preview({...input,action:"revoke"}));
   assert.equal((await request(image)).status,404);
   assert.equal((await json(path)).state,"none");
